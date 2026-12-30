@@ -39,6 +39,7 @@ pub struct Settings {
     pub language: Lang,
     pub theme: Theme,
     pub icon: Icon,
+    pub monitor_link: bool,
 }
 fn config() -> PathBuf {
     env::var_os("XDG_CONFIG_HOME")
@@ -180,6 +181,7 @@ fn settings_and_desktop_entry() {
         language: Lang::En,
         theme: Theme::Dark,
         icon: Icon::Speaker,
+        monitor_link: true,
     };
     assert_eq!(
         serde_json::from_slice::<Settings>(&serde_json::to_vec(&prefs).unwrap()).unwrap(),
@@ -261,4 +263,15 @@ fn startup_permission_is_explicit_persistent_and_device_specific() {
     assert!(!StartupControl::load(path.clone()).enabled);
     fs::remove_file(path).unwrap();
     fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+fn monitor_link_accepts_old_and_python_settings() {
+    let old: Settings = serde_json::from_str(r#"{"language":"de"}"#).unwrap();
+    assert!(!old.monitor_link);
+    let imported: Settings = serde_json::from_str(
+        r#"{"language":"en","theme":"system","icon":"red","monitor_link":true}"#,
+    )
+    .unwrap();
+    assert!(imported.monitor_link);
 }

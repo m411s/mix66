@@ -285,3 +285,33 @@ fn grouping_digital_strips_never_changes_the_device() {
     assert!(grouped.links[0][pcm]);
     assert!(grouped.effective().same_controls(&m.state));
 }
+
+#[test]
+fn linked_monitor_drags_match_python_on_all_profiles() {
+    for profile in mix66_core::profiles() {
+        let mut device = Simulator::new(profile);
+        let mut m = Mixer::new(device.state().unwrap());
+        edit(&mut device, &mut m, Edit::Output(0, -23));
+        edit(&mut device, &mut m, Edit::Output(1, -27));
+        edit(&mut device, &mut m, Edit::OutputListen(1, Solo));
+        let mut expected = m.effective();
+        for (i, target, pair) in [
+            (0, -33, [-33, -37]),
+            (1, -7, [-3, -7]),
+            (1, 0, [0, -4]),
+            (0, -127, [-123, -127]),
+            (1, -27, [-23, -27]),
+        ] {
+            let change = m.output_fader(i, target, true);
+            edit(&mut device, &mut m, change);
+            expected.gain[..2].copy_from_slice(&pair);
+            assert!(expected.same_controls(&device.state().unwrap()));
+        }
+        for (i, linked) in [(1, false), (2, true)] {
+            let change = m.output_fader(i, -14, linked);
+            edit(&mut device, &mut m, change);
+            expected.gain[i] = -14;
+            assert!(expected.same_controls(&device.state().unwrap()));
+        }
+    }
+}

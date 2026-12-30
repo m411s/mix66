@@ -202,6 +202,7 @@ impl App {
                 });
                 ui.add_space(14.);
                 ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().interact_size.y = 28.;
                     let tabs = [
                         "Levels",
                         "Mixer",
@@ -213,7 +214,7 @@ impl App {
                         "Settings",
                         "USB recording",
                     ];
-                    for i in [5, 1, 0, 6, 2, 4, 8, 3, 7] {
+                    for i in [1, 5, 0, 6, 2, 4, 8, 3, 7] {
                         ui.selectable_value(&mut self.view, i, tr(tabs[i]));
                     }
                     if ui
@@ -319,22 +320,49 @@ impl App {
                                 "Output meters show the routed signal before analogue attenuation.",
                             ));
                         }
-                        1 => controls::mixer(ui, &m, &mut self.bus, live, &mut edit),
+                        1 => controls::mixer(
+                            ui,
+                            &m,
+                            &mut self.bus,
+                            live,
+                            &mut self.prefs.monitor_link,
+                            &mut edit,
+                        ),
                         2 => {
-                            ui.add_enabled_ui(live, |ui| controls::outputs(ui, &m, &mut edit));
+                            controls::outputs(
+                                ui,
+                                &m,
+                                live,
+                                &mut self.prefs.monitor_link,
+                                s.profile.outputs,
+                                &mut edit,
+                            );
                             self.draft
                                 .routes(ui, &m, live, 0..s.profile.mix_range().start);
                         }
                         3 => self.draft.routes(ui, &m, live, 0..s.profile.meters()),
                         4 => pages::inputs(ui, &m, &mut self.bus, live, &mut edit),
-                        5 | 6 => self.draft.matrix(
-                            ui,
-                            &m,
-                            &mut self.bus,
-                            live,
-                            self.view == 5,
-                            &mut edit,
-                        ),
+                        5 | 6 => {
+                            self.draft.matrix(
+                                ui,
+                                &m,
+                                &mut self.bus,
+                                live,
+                                self.view == 5,
+                                &mut edit,
+                            );
+                            if self.view == 5 {
+                                ui.add_space(14.);
+                                controls::outputs(
+                                    ui,
+                                    &m,
+                                    live,
+                                    &mut self.prefs.monitor_link,
+                                    2,
+                                    &mut edit,
+                                );
+                            }
+                        }
                         7 => {
                             self.prefs.show(ui, &mut self.start, self.sim);
                             if !self.sim {

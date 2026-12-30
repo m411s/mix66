@@ -62,7 +62,13 @@ may reopen as separate channels.
 
 ## Outputs and routing
 
-The linked monitor trim keeps the difference between outputs 1 and 2.
+Choose **OUT 1 + 2 · Stereo** in Mixer, Monitors or Outputs. Drag either
+monitor fader to move both by the same number of dB. The pair stops when
+either channel reaches its limit. Uncheck the box for independent gains.
+Toggling the link does not change gain, routing, mute or solo. Other output
+pairs stay independent. The master trim and tray always adjust both monitors.
+The app saves the link locally. If Rust settings are absent, it reads the
+initial preference from the Python mixer when available.
 The 6i6 and 8i6 share these with headphones 1. The 18i8 has separate
 monitor outputs and two headphone pairs.
 The Outputs tab controls individual gains and mutes. Solo on an output

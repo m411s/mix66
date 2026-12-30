@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Link OUT 1/2 faders across Mixer, Monitors and Outputs. Align channel labels, navigation, input selectors and faders with the Python mixer.
+
 - Optional per-device live control at startup, including tray launches.
 
 - Linux tray with linked volume, scroll and middle-click controls, icon styles and opt-in autostart.

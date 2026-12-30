@@ -13,6 +13,9 @@ pub fn tr(s: &str) -> &str {
         "Reload" => "Neu laden",
         "Levels" => "Pegel",
         "Monitors" => "Monitore",
+        "Move both faders together and preserve the level difference." => {
+            "Beide Fader gemeinsam bewegen. Der Pegelunterschied bleibt erhalten."
+        }
         "Outputs" => "Ausgänge",
         "Inputs" => "Eingänge",
         "Settings" => "Einstellungen",

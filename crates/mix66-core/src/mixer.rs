@@ -171,6 +171,18 @@ impl Mixer {
         }
         s
     }
+    /// Translate a drag on either monitor into the existing master trim.
+    /// The master references the louder side. Preserve the offset even when
+    /// the quieter fader requests more headroom than the pair has left.
+    pub fn output_fader(&self, index: usize, target: i32, linked: bool) -> Edit {
+        if linked && index < 2 && (-127..=0).contains(&target) {
+            let gains = &self.state.gain;
+            let delta = target - gains[index];
+            Edit::Monitors((gains[0].max(gains[1]) + delta).min(0))
+        } else {
+            Edit::Output(index, target)
+        }
+    }
     pub fn edited(&self, edit: Edit) -> Result<Self> {
         let mut next = self.clone();
         let s = &mut next.state;

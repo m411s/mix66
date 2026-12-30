@@ -1,9 +1,4 @@
-use crate::{
-    channel,
-    controls::{preamp, volume},
-    egui,
-    i18n::tr,
-};
+use crate::{channel, controls::preamp, egui, i18n::tr};
 use mix66_core::{Edit, Mixer, bus_name, dbfs};
 use std::collections::BTreeMap;
 
@@ -184,7 +179,6 @@ impl Draft {
             }
             ui.add_enabled_ui(live, |ui| {
                 pairs(ui, m, b, edit);
-                volume(ui, m, edit);
             });
         }
         ui.add_space(10.);
