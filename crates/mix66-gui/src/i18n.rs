@@ -92,8 +92,8 @@ pub fn tr(s: &str) -> &str {
         "Assign inputs 3 and 4 once each in the matrix." => {
             "IN 3 und 4 in der Matrix je einmal zuweisen."
         }
-        "Matrix edits are staged. Editing an individual send splits its stereo pair." => {
-            "Matrixänderungen erst übernehmen. Einzelne Send-Pegel trennen das Stereopaar."
+        "Levels are live. Individual sends split stereo pairs. Apply source changes separately." => {
+            "Pegel wirken sofort. Einzelne Send-Pegel trennen Stereopaare. Quellen separat übernehmen."
         }
         "Source for all mixes" => "Quelle für alle Mixe",
         "Analogue out" => "Analogausgang",

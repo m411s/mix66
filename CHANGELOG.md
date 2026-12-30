@@ -6,6 +6,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Live matrix and direct monitoring sends, monitor routing on the Monitors tab,
+  and common keyboard shortcuts for tabs and settings.
+
 - Extend the mixer colours and section headers to meters, monitoring, routing, matrix, inputs, outputs, USB capture and settings.
 
 - Light and dark mixer redesign with pinned monitors, calibrated fader scales, segmented peak meters and input navigation.

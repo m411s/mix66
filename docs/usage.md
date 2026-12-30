@@ -31,6 +31,8 @@ not all device-specific features such as Air, phantom power or sample-rate chang
 
 ## Mixer
 
+Use Ctrl+1 through Ctrl+8 to select tabs in display order and Ctrl+, for settings.
+
 The two monitor strips stay on the right. When inputs overflow, scroll
 horizontally or use the arrow buttons below the input bank. Teal marks
 analogue inputs, violet marks USB playback and coral marks monitors.
@@ -100,7 +102,9 @@ Use **Inputs** or the buttons above the mixer to switch each analogue
 pair between two centred mono strips and linked stereo. The **Channels**
 menu can group compatible USB and digital channels without altering levels.
 
-**Matrix** stages individual sends and source selections. Changing an
+**Matrix** and **Monitors** change send levels immediately in live mode.
+Source changes stay in the preview. Apply or discard a pending source
+before editing its send in the matrix. Monitors also offers OUT 1/2 routing. Changing an
 individual send splits a linked pair in that mix. **USB recording** edits
 the capture routes without starting a recording or changing PipeWire.
 **Outputs** includes analogue and digital routing. All these views share

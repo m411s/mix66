@@ -135,6 +135,20 @@ impl App {
             return;
         };
         let s = &m.state;
+        const TABS: [usize; 8] = [1, 5, 0, 6, 2, 4, 8, 3];
+        if !self.confirm && !self.closing && !self.draft.confirming() {
+            ctx.input_mut(|input| {
+                use egui::Key::*;
+                for (key, view) in [Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Comma]
+                    .into_iter()
+                    .zip(TABS.into_iter().chain([7]))
+                {
+                    if input.consume_key(egui::Modifiers::CTRL, key) {
+                        self.view = view;
+                    }
+                }
+            });
+        }
         let live = session.live;
         let mut edit = None;
         if self.confirm && !self.closing {
@@ -227,7 +241,7 @@ impl App {
                         "Settings",
                         "USB recording",
                     ];
-                    for i in [1, 5, 0, 6, 2, 4, 8, 3] {
+                    for i in TABS {
                         if design::tab(ui, tr(tabs[i]), self.view == i) {
                             self.view = i;
                         }
@@ -316,6 +330,7 @@ impl App {
                                         2,
                                         &mut edit,
                                     );
+                                    self.draft.routes(ui, &m, live, 0..2);
                                 }
                             }
                             7 => {
@@ -469,7 +484,6 @@ fn switching_profile_discards_old_destinations_and_bus() {
     let mut bus = 4;
     let mut draft = Draft::default();
     draft.routes.insert(43, "ADAT 8".into());
-    draft.sends.insert((17, 9), -3.);
     let mut confirm = true;
     sync_selection(1, &mut generation, &mut bus, &mut draft, &mut confirm);
     assert_eq!(draft.routes.len(), 1);

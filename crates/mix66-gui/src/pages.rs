@@ -6,12 +6,14 @@ use std::collections::BTreeMap;
 #[derive(Default)]
 pub struct Draft {
     pub routes: BTreeMap<usize, String>,
-    pub sends: BTreeMap<(usize, usize), f32>,
     confirm: bool,
 }
 impl Draft {
+    pub fn confirming(&self) -> bool {
+        self.confirm
+    }
     pub fn is_empty(&self) -> bool {
-        self.routes.is_empty() && self.sends.is_empty()
+        self.routes.is_empty()
     }
     pub fn clear(&mut self) {
         *self = Self::default();
@@ -21,11 +23,7 @@ impl Draft {
             return;
         }
         ui.horizontal_wrapped(|ui| {
-            ui.strong(format!(
-                "{} {}",
-                self.routes.len() + self.sends.len(),
-                tr("pending changes")
-            ));
+            ui.strong(format!("{} {}", self.routes.len(), tr("pending changes")));
             if ui.button(tr("Discard")).clicked() {
                 self.clear();
             }
@@ -51,14 +49,6 @@ impl Draft {
                                 m.state.routes[i]
                             ));
                         }
-                        for (&(i, b), v) in &self.sends {
-                            ui.label(format!(
-                                "Slot {} · Mix {}    {} → {v} dB",
-                                i + 1,
-                                bus_name(b),
-                                m.state.mix[i][b]
-                            ));
-                        }
                     });
                 if ui.button(tr("Cancel")).clicked() {
                     self.confirm = false;
@@ -67,9 +57,8 @@ impl Draft {
                     .add_enabled(live, egui::Button::new(tr("Apply")))
                     .clicked()
                 {
-                    *edit = Some(Edit::Matrix(
+                    *edit = Some(Edit::Routes(
                         self.routes.iter().map(|(&i, n)| (i, n.clone())).collect(),
-                        self.sends.iter().map(|(&(i, b), &v)| (i, b, v)).collect(),
                     ));
                     self.clear();
                 }
@@ -174,6 +163,11 @@ impl Draft {
             });
         }
     }
+    fn send(&self, m: &Mixer, slot: usize, bus: usize, value: f32, live: bool) -> Option<Edit> {
+        (live && !self.routes.contains_key(&m.state.slot(slot)))
+            .then(|| Edit::Matrix(Vec::new(), vec![(slot, bus, value)]))
+    }
+
     pub fn matrix(
         &mut self,
         ui: &mut egui::Ui,
@@ -247,7 +241,9 @@ impl Draft {
             }
             design::caption(
                 ui,
-                tr("Matrix edits are staged. Editing an individual send splits its stereo pair."),
+                tr(
+                    "Levels are live. Individual sends split stereo pairs. Apply source changes separately.",
+                ),
             );
             ui.add_space(5.);
             ui.spacing_mut().slider_width = ((ui.available_width() - 420.) / 2.).clamp(90., 300.);
@@ -277,21 +273,17 @@ impl Draft {
                             }
                             for j in 2 * b..2 * b + 2 {
                                 let old = s.mix[i][j];
-                                let mut v = *self.sends.get(&(i, j)).unwrap_or(&old);
+                                let mut v = old;
                                 if ui
                                     .add_enabled(
-                                        live,
+                                        live && !self.routes.contains_key(&dest),
                                         egui::Slider::new(&mut v, -80.0..=12.)
                                             .step_by(0.5)
                                             .suffix(" dB"),
                                     )
                                     .changed()
                                 {
-                                    if v == old {
-                                        self.sends.remove(&(i, j));
-                                    } else {
-                                        self.sends.insert((i, j), v);
-                                    }
+                                    *edit = self.send(m, i, j, v, live);
                                 }
                             }
                             ui.end_row();
@@ -435,4 +427,26 @@ pub fn levels(ui: &mut egui::Ui, m: &Mixer) {
             tr("Output meters show the routed signal before analogue attenuation.")
         ),
     );
+}
+
+#[test]
+fn live_send_leaves_preview_and_other_mix_untouched() {
+    use mix66_core::{Backend, Simulator, commit};
+    let mut sim = Simulator::default();
+    let m = Mixer::new(sim.state().unwrap());
+    let mut draft = Draft::default();
+    let (a, b) = m.pair(1).unwrap();
+    let linked = commit(&mut sim, &m, Edit::Pair(0, 1, true)).unwrap();
+    draft.routes.insert(0, "Off".to_owned());
+    let edit = draft.send(&linked, a, 0, -9.5, true).unwrap();
+    let result = commit(&mut sim, &linked, edit).unwrap();
+    let actual = sim.state().unwrap();
+    assert_eq!(actual.mix[a][0], -9.5);
+    assert_eq!(actual.mix[b], linked.state.mix[b]);
+    assert_eq!(actual.routes, linked.state.routes);
+    assert_eq!(draft.routes[&0], "Off");
+    assert!(!result.links[0][1]);
+    assert!(draft.send(&result, a, 0, -4., false).is_none());
+    draft.routes.insert(result.state.slot(a), "Off".to_owned());
+    assert!(draft.send(&result, a, 0, -4., true).is_none());
 }
