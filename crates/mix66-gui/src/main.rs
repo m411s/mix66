@@ -1,25 +1,9 @@
+mod controls;
+mod session;
 use eframe::egui::{self, Color32, RichText};
-use mix66_core::{Backend, Snapshot, connect, dbfs};
-use std::{
-    sync::{Arc, Mutex},
-    thread,
-    time::{Duration, Instant},
-};
-type Shared = Arc<Mutex<Result<Snapshot, String>>>;
-fn run(shared: &Shared) -> Result<(), String> {
-    let mut device = connect()?;
-    let mut state = device.state()?;
-    let mut last = Instant::now();
-    loop {
-        if last.elapsed() >= Duration::from_millis(500) {
-            state = device.state()?;
-            last = Instant::now();
-        }
-        state.meters = device.meters()?;
-        *shared.lock().unwrap() = Ok(state.clone());
-        thread::sleep(Duration::from_millis(40));
-    }
-}
+use mix66_core::{Backend, Edit, Simulator, connect, dbfs};
+use session::{Command, Shared};
+use std::{collections::BTreeMap, time::Duration};
 const GREEN: Color32 = Color32::from_rgb(73, 220, 171);
 fn meter(ui: &mut egui::Ui, raw: Option<u16>) {
     let (rect, _) =
@@ -66,13 +50,71 @@ fn channel(ui: &mut egui::Ui, name: String, info: String, raw: Option<u16>) {
 }
 struct App {
     shared: Shared,
+    sim: bool,
+    generation: u64,
+    draft: BTreeMap<usize, String>,
+    confirm: bool,
+    closing: bool,
     bus: usize,
     view: usize,
 }
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         ctx.request_repaint_after(Duration::from_millis(40));
-        let current = self.shared.lock().unwrap().clone();
+        let session = self.shared.0.lock().unwrap();
+        let mut session = self
+            .shared
+            .1
+            .wait_while(session, |s| s.pending.is_some())
+            .unwrap();
+        if session.generation != self.generation {
+            self.generation = session.generation;
+            self.draft.clear();
+            self.confirm = false;
+        }
+        let Some(m) = session.mixer.clone() else {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.heading("Mix 6i6");
+                ui.label(&session.message);
+                ui.label("Connecting…");
+            });
+            return;
+        };
+        let s = &m.state;
+        let live = session.live;
+        let mut edit = None;
+        if ctx.input(|i| i.viewport().close_requested()) && !self.sim && m.isolated() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.closing = true;
+        }
+        if self.closing {
+            egui::Window::new("Active listening controls")
+                .collapsible(false)
+                .show(ctx, |ui| {
+                    ui.label("Closing now leaves hardware gains at their current values.");
+                    if ui.button("Keep open").clicked() {
+                        self.closing = false;
+                    }
+                    if ui.button("Close and leave hardware as is").clicked() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                });
+        }
+        if self.confirm {
+            egui::Window::new("Enable Scarlett controls?")
+                .collapsible(false)
+                .show(ctx, |ui| {
+                    ui.label("Use one controller at a time. Lower your monitor volume first.");
+                    ui.label("Faders, switches and pairing change the interface immediately.");
+                    if ui.button("Enable live controls").clicked() {
+                        session.pending = Some(Command::Arm);
+                        self.confirm = false;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.confirm = false;
+                    }
+                });
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::central_panel(&ctx.style()).inner_margin(22.))
             .show(ctx, |ui| {
@@ -81,30 +123,57 @@ impl eframe::App for App {
                     ui.add_space(10.);
                     ui.weak("Scarlett 6i6  /  2nd Gen");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.strong("READ ONLY");
-                        if let Ok(s) = &current {
-                            ui.separator();
-                            ui.label(format!("Sync   {}", s.sync));
+                        if self.sim {
+                            ui.colored_label(Color32::GOLD, "SIMULATOR");
+                        } else if live {
+                            ui.colored_label(GREEN, "LIVE");
+                            if ui
+                                .add_enabled(!m.isolated(), egui::Button::new("Lock"))
+                                .on_hover_text("Clear isolation before returning to read-only mode")
+                                .clicked()
+                            {
+                                session.pending = Some(Command::Reload);
+                            }
+                        } else if ui.button("Read only  /  Enable controls").clicked() {
+                            self.confirm = true;
                         }
+                        ui.label(format!("Sync   {}", s.sync));
                     });
                 });
                 ui.add_space(14.);
                 ui.horizontal(|ui| {
-                    for (i, name) in ["Levels", "Mixer", "Routing"].iter().enumerate() {
+                    for (i, name) in ["Levels", "Mixer", "Outputs", "Routing"].iter().enumerate() {
                         ui.selectable_value(&mut self.view, i, *name);
                     }
                 });
                 ui.add_space(12.);
                 ui.separator();
                 ui.add_space(12.);
-                let s = match current {
-                    Ok(s) => s,
-                    Err(e) => {
-                        ui.heading(e);
-                        ui.label("Retrying automatically…");
-                        return;
-                    }
-                };
+                if !session.message.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.colored_label(Color32::GOLD, &session.message);
+                        if ui
+                            .add_enabled(
+                                !m.isolated() || !live,
+                                egui::Button::new("Reload hardware"),
+                            )
+                            .clicked()
+                        {
+                            session.pending = Some(Command::Reload);
+                        }
+                    });
+                }
+                if m.isolated() {
+                    ui.horizontal(|ui| {
+                        ui.label("Mute / solo active");
+                        if ui
+                            .add_enabled(live, egui::Button::new("Clear mix isolation"))
+                            .clicked()
+                        {
+                            edit = Some(Edit::Clear);
+                        }
+                    });
+                }
                 egui::ScrollArea::vertical().show(ui, |ui| match self.view {
                     0 => {
                         ui.columns(2, |cols| {
@@ -137,7 +206,7 @@ impl eframe::App for App {
                                         "{}    /    {} dB    {}",
                                         s.routes[i],
                                         s.gain[i],
-                                        if s.mute[i] { "MUTED" } else { "" }
+                                        if m.effective().mute[i] { "MUTED" } else { "" }
                                     ),
                                     Some(s.meters[i]),
                                 );
@@ -150,64 +219,31 @@ impl eframe::App for App {
                             "Output meters show the routed signal before analogue attenuation.",
                         );
                     }
-                    1 => {
-                        ui.horizontal(|ui| {
-                            for (i, b) in ["A / B", "C / D", "E / F", "G / H", "I / J"]
-                                .iter()
-                                .enumerate()
-                            {
-                                ui.selectable_value(&mut self.bus, i, *b);
-                            }
-                        });
-                        ui.add_space(12.);
-                        for (i, source) in s.routes[6..24].iter().enumerate() {
-                            if source == "Off" {
-                                continue;
-                            }
-                            let j = 2 * self.bus;
-                            channel(
-                                ui,
-                                format!("{:02}    {source}", i + 1),
-                                format!(
-                                    "L   {:.1} dB       R   {:.1} dB",
-                                    s.mix[i][j],
-                                    s.mix[i][j + 1]
-                                ),
-                                Some(s.meters[6 + i]),
-                            );
-                            ui.add_space(6.);
-                        }
+                    1 => controls::mixer(ui, &m, &mut self.bus, live, &mut edit),
+                    2 => {
+                        ui.add_enabled_ui(live, |ui| controls::outputs(ui, &m, &mut edit))
+                            .inner
                     }
-                    _ => {
-                        egui::Grid::new("routes")
-                            .striped(true)
-                            .spacing([48., 10.])
-                            .show(ui, |ui| {
-                                ui.strong("Destination");
-                                ui.strong("Source");
-                                ui.strong("Level");
-                                ui.end_row();
-                                for (i, source) in s.routes.iter().enumerate() {
-                                    let (name, start) = match i {
-                                        0..=3 => ("Analogue out", 0),
-                                        4..=5 => ("S/PDIF out", 4),
-                                        6..=23 => ("Mixer input", 6),
-                                        _ => ("USB capture", 24),
-                                    };
-                                    ui.label(format!("{name} {}", i + 1 - start));
-                                    ui.label(source);
-                                    ui.monospace(format!("{:.1} dBFS", dbfs(s.meters[i])));
-                                    ui.end_row();
-                                }
-                            });
-                    }
+                    _ => controls::routing(ui, &m, &mut self.draft, live, &mut edit),
                 });
             });
+        if let Some(e) = edit {
+            session.pending = Some(Command::Edit(e));
+        }
+        if session.pending.is_some() {
+            self.shared.1.notify_all();
+        }
     }
 }
 fn main() -> eframe::Result {
+    let sim = std::env::args().any(|a| a == "--simulate");
     if std::env::args().any(|a| a == "--probe") {
-        let result = connect().and_then(|mut device| {
+        let backend: Result<Box<dyn Backend>, String> = if sim {
+            Ok(Box::<Simulator>::default())
+        } else {
+            connect().map(|d| Box::new(d) as Box<dyn Backend>)
+        };
+        let result = backend.and_then(|mut device| {
             let state = device.state()?;
             let values = device.meters()?;
             println!(
@@ -232,19 +268,10 @@ fn main() -> eframe::Result {
         }
         return Ok(());
     }
-    let shared = Arc::new(Mutex::new(Err("Connecting…".into())));
-    let worker = shared.clone();
-    thread::spawn(move || {
-        loop {
-            if let Err(e) = run(&worker) {
-                *worker.lock().unwrap() = Err(e);
-            }
-            thread::sleep(Duration::from_secs(2));
-        }
-    });
+    let shared = session::start(sim);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([860., 660.])
+            .with_inner_size([1090., 760.])
             .with_min_inner_size([620., 460.]),
         ..Default::default()
     };
@@ -255,7 +282,12 @@ fn main() -> eframe::Result {
             Ok(Box::new(App {
                 shared,
                 bus: 0,
-                view: 0,
+                view: 1,
+                sim,
+                generation: 0,
+                confirm: false,
+                closing: false,
+                draft: BTreeMap::new(),
             }))
         }),
     )

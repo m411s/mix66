@@ -1,8 +1,12 @@
-//! Device snapshots and read-only Linux access for Mix 6i6.
+//! Mixer model and device access for Mix 6i6.
+mod mixer;
+mod simulator;
+pub use mixer::*;
+pub use simulator::Simulator;
 #[cfg(target_os = "linux")]
 mod linux;
 
-#[derive(Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Snapshot {
     pub sync: String,
     pub mode: [String; 2],
@@ -14,8 +18,14 @@ pub struct Snapshot {
     pub meters: [u16; 30],
 }
 pub trait Backend {
-    fn state(&mut self) -> Result<Snapshot, String>;
-    fn meters(&mut self) -> Result<[u16; 30], String>;
+    fn enable(&mut self) -> Result<()> {
+        Err("Read only".into())
+    }
+    fn set(&mut self, _change: &Change) -> Result<()> {
+        Err("Read only".into())
+    }
+    fn state(&mut self) -> Result<Snapshot>;
+    fn meters(&mut self) -> Result<[u16; 30]>;
 }
 impl Snapshot {
     pub fn level(&self, name: &str) -> Option<u16> {
@@ -26,7 +36,7 @@ impl Snapshot {
     }
 }
 #[cfg(target_os = "linux")]
-pub fn connect() -> Result<impl Backend, String> {
+pub fn connect() -> Result<impl Backend> {
     linux::Scarlett::open()
 }
 pub fn dbfs(v: u16) -> f32 {

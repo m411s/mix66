@@ -22,3 +22,20 @@ This prototype runs from source. Before distributing binaries, review
 third-party notices including the bundled egui fonts. Use the workspace
 version and a matching vX.Y.Z tag for releases. Record changes in the
 [changelog](../CHANGELOG.md).
+
+## Control validation
+
+Use `./target/release/mix66 --simulate` to exercise the UI with synthetic
+signals. Use the desktop user for hardware access. Live mode needs write
+permission on the sound card control device. No installation is required.
+
+With a Scarlett attached, this optional check prepares values in local
+ALSA buffers using a read-only handle. It checks names, types and ranges,
+then verifies the hardware snapshot is unchanged.
+
+```sh
+cargo test -p mix66-core validate_read_only_control_layout -- --ignored --nocapture
+```
+
+This does not validate physical writes or audibility. Hardware writes
+require a separate supervised test. Closing the app does not undo edits.

@@ -1,36 +1,45 @@
 # Mix 6i6
 
-A read-only Linux monitor for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust and egui.
+A Linux mixer for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust and egui.
+
+![Mixer running with synthetic signals](docs/simulator.png)
 
 ## Status
 
-Early prototype. View live levels, inspect the five stereo mixes and trace
-signals to their destinations. Use your existing controller for edits.
-Mix 6i6 is independent of Focusrite and is not endorsed by the manufacturer.
+Early prototype. **Hardware starts read-only.** The simulator provides a working
+mixer without opening an audio device. Live ALSA writes are experimental.
+Use one active controller at a time and lower the monitor and headphone
+levels before enabling live control. This project is independent of Focusrite.
 
 ## Quick start
 
-Connect one Scarlett 6i6 Gen 2. Use a recent stable Rust toolchain, Linux
-with ALSA and a Wayland or X11 desktop with OpenGL.
+Use current stable Rust on a Linux desktop with OpenGL and the ALSA runtime.
 
 ```sh
+cargo run --locked -- --simulate
 cargo run --locked -- --probe
 cargo run --locked
 ```
 
+The first command runs the simulator. The second checks a connected device
+without writing. The third starts the hardware UI in read-only mode.
 See [setup](docs/deployment.md) and the [usage guide](docs/usage.md).
 
 ## Development
 
-The [core](crates/mix66-core) handles the device and the [GUI](crates/mix66-gui)
-renders snapshots. Read the [architecture](docs/architecture.md),
-[roadmap](docs/roadmap.md) and [changelog](CHANGELOG.md).
+The [core](crates/mix66-core) owns the mixer model, simulation and ALSA access.
+The [GUI](crates/mix66-gui) renders the same controls for both backends.
+See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) and
+[changelog](CHANGELOG.md).
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
+
+The default tests run without a sound card. The separate, ignored hardware
+check is documented in [deployment](docs/deployment.md).
 
 ## Project information
 

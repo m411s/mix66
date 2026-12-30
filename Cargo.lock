@@ -1175,11 +1175,11 @@ dependencies = [
 
 [[package]]
 name = "mix66-core"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "mix66-gui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "eframe",
  "mix66-core",
