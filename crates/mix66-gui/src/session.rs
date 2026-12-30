@@ -45,7 +45,10 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
         Box::new(connect()?)
     };
     let sim = sim.is_some();
-    let mut mixer = Mixer::new(dev.state()?);
+    let mut path = dev
+        .recovery_key()
+        .map(|id| crate::settings::data().join(format!("listen-{id}.json")));
+    let mut mixer = crate::recovery::load(path.as_deref(), dev.state()?);
     let mut last = Instant::now();
     {
         let mut s = shared.0.lock().unwrap();
@@ -73,8 +76,15 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
             }
             Some(Command::Edit(edit)) if s.live => match commit(dev.as_mut(), &mixer, edit) {
                 Ok(new) => {
-                    mixer = new;
                     s.message.clear();
+                    if !sim
+                        && (mixer.isolated() || new.isolated())
+                        && crate::recovery::save(path.as_deref(), &new).is_err()
+                    {
+                        s.message =
+                            "Recovery unavailable. Keep the mixer open during mute or solo.".into();
+                    }
+                    mixer = new;
                 }
                 Err(e) => {
                     s.message = e;
@@ -90,7 +100,10 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
                 if !sim {
                     dev = Box::new(connect()?);
                 }
-                mixer = Mixer::new(dev.state()?);
+                path = dev
+                    .recovery_key()
+                    .map(|id| crate::settings::data().join(format!("listen-{id}.json")));
+                mixer = crate::recovery::load(path.as_deref(), dev.state()?);
                 s.live = sim;
                 s.message.clear();
                 s.generation += 1;

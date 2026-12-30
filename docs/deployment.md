@@ -14,7 +14,11 @@ cargo build --release --locked
 
 If detection fails, check that exactly one supported device appears in
 `/proc/asound/cards`. The probe does not need a graphical session.
-Close the window to stop monitoring. There is no service or autostart entry.
+On desktops with a StatusNotifier host use the tray menu to quit. In hardware
+mode **Start at login** creates an XDG autostart entry pointing to the
+currently running binary with `--tray`. Enable it from a stable installation
+path. Toggle it off and on again after moving the binary. The Rust entry is
+independent of any Python launcher. Keep only one controller active.
 
 ## Releases
 

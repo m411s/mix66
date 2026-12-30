@@ -3,14 +3,16 @@
 ## Next
 
 - Verify audible changes in a supervised hardware session, starting at low monitor volume.
-- Add recovery for temporary mute and solo settings after a disconnect.
+- Validate isolation recovery across a physical USB reconnect.
 
 ## Later
 
-- Add tray controls and English/German localisation.
 - Investigate Windows and macOS control interfaces for this device generation.
 
 ## Done
+
+- Linux tray, opt-in autostart, English/German UI and appearance preferences.
+- Matrix, direct monitoring, USB capture routing and guarded isolation recovery.
 
 - Linux probe, live levels, mixer and routing views.
 - Device simulator, automated tests and opt-in Linux control path.

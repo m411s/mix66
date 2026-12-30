@@ -56,6 +56,9 @@ pub enum Edit {
     Pad(usize, bool),
     Output(usize, i32),
     Monitors(i32),
+    MonitorMute,
+    GroupDigital(bool),
+    Matrix(Vec<(usize, String)>, Vec<(usize, usize, f32)>),
     OutputListen(usize, Listen),
     Pair(usize, usize, bool),
     // Gain in dB, signed attenuation of the quieter side in half-dB steps.
@@ -176,6 +179,62 @@ impl Mixer {
             Edit::Instrument(i, v) => Change::Instrument(i, v).apply(s)?,
             Edit::Pad(i, v) => Change::Pad(i, v).apply(s)?,
             Edit::Output(i, v) => Change::Gain(i, v).apply(s)?,
+            Edit::GroupDigital(group) => {
+                // Group compatible digital pairs without changing any send levels.
+                for b in 0..profile.buses / 2 {
+                    let j = 2 * b;
+                    for p in profile.analogue / 2..profile.pairs.len() {
+                        let Some((l, r)) = self.pair(p) else { continue };
+                        if self.links[b][p] == group {
+                            continue;
+                        }
+                        let left = &s.mix[l];
+                        let right = &s.mix[r];
+                        if group
+                            && (left[j + 1] != -80.
+                                || right[j] != -80.
+                                || left[j] != right[j + 1]
+                                || self.inputs[b][l] != self.inputs[b][r])
+                        {
+                            continue;
+                        }
+                        next.links[b][p] = group;
+                        next.pan[b][l] = if group {
+                            0
+                        } else {
+                            atten(left[j], left[j + 1])
+                        };
+                        next.pan[b][r] = atten(right[j], right[j + 1]);
+                    }
+                }
+            }
+            Edit::MonitorMute => {
+                let mute = !self.effective().mute[..2].iter().all(|v| *v);
+                next.outputs[..2].fill(Listen::Normal);
+                s.mute[..2].fill(mute);
+            }
+            Edit::Matrix(routes, sends) => {
+                let mut result = self.edited(Edit::Routes(routes))?;
+                for (slot, bus, value) in sends {
+                    Change::Send(slot, bus, value).apply(&mut result.state)?;
+                    let b = bus / 2;
+                    if let Some((left, right)) = result.partner(b, slot) {
+                        for (p, linked) in result.links[b].iter_mut().enumerate() {
+                            if *linked && slots(&result.state, p) == Some((left, right)) {
+                                *linked = false;
+                            }
+                        }
+                        for i in [left, right] {
+                            let row = &result.state.mix[i];
+                            result.pan[b][i] = atten(row[b * 2], row[b * 2 + 1]);
+                        }
+                    } else {
+                        let row = &result.state.mix[slot];
+                        result.pan[b][slot] = atten(row[b * 2], row[b * 2 + 1]);
+                    }
+                }
+                return Ok(result);
+            }
             Edit::Monitors(v) => {
                 Change::Gain(0, v).validate(s.profile)?;
                 let delta = (v - s.gain[0].max(s.gain[1])).max(-127 - s.gain[0].min(s.gain[1]));

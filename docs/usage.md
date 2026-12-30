@@ -48,7 +48,11 @@ its value for centre. The 0 dB button resets the fader to unity gain.
 - **Clear mix isolation** restores the underlying input gains and clears
   output solos. Explicit output mutes stay in place.
 
-The app keeps temporary isolation gains in memory. **Clear isolation before
+On Linux, the app saves the logical levels during mute or solo when it
+can identify the device. On reconnection it accepts them only for the
+same unit with matching routes, mix gains and output mutes. Loading
+this record never writes to hardware. Review levels before clearing
+isolation, especially if other controllers have been used. **Clear isolation before
 exiting or unplugging.** Hardware settings can outlive the process. Closing
 with isolation active, losing the device or reloading after a conflict can
 leave lowered gains on the interface. The original values cannot be recovered
@@ -66,10 +70,44 @@ affects only its partner. Meter levels are upstream of analogue attenuation.
 
 The Routing tab stages changes for the current analogue outputs, digital
 outputs, mixer inputs and USB capture channels. Check the current
-and proposed sources before **Apply routing**. Clear isolation before
+and proposed sources before **Apply**. Clear isolation before
 changing mixer sources. Mix buses cannot feed mixer inputs. Changes to a
 slot's source retain that slot's gain settings across all mixes.
 
 If another controller changes a setting, inspect the status message and
 reload if requested. ALSA writes are sequential. After an interrupted edit,
 verify hardware levels and routing before resuming.
+
+
+## Monitoring and matrix
+
+**Monitors** shows IN 3/4 against OUT 1/2 and the direct sends to A/B.
+Check the output sources before expecting this mix on the monitors.
+Use **Inputs** or the buttons above the mixer to switch each analogue
+pair between two centred mono strips and linked stereo. The **Channels**
+menu can group compatible USB and digital channels without altering levels.
+
+**Matrix** stages individual sends and source selections. Changing an
+individual send splits a linked pair in that mix. **USB recording** edits
+the capture routes without starting a recording or changing PipeWire.
+**Outputs** includes analogue and digital routing. All these views share
+one preview. Review the old and new values with **Apply**, or **Discard**
+the preview. Mixer faders and switches remain immediate in live mode.
+The peak marker in the meters holds for 0.85 seconds.
+
+## Desktop
+
+Use **Settings** for German or English, system/light/dark appearance
+and red, white or system speaker tray icons. Changes save immediately.
+On a StatusNotifier desktop, closing the window hides it. Choose **Quit**
+from the tray to exit. Without a tray, closing the window exits the app.
+
+- Start hidden with `cargo run --locked -- --tray`. The app opens a
+  window instead if no tray host is available.
+- Use **Monitor volume** for a compact linked slider. Scrolling over
+  the icon changes both monitors by 1 dB per event. Middle-click toggles
+  mute for OUT 1/2 and clears solo on this pair. Gesture support depends
+  on the desktop. These controls also affect headphones 1 on the 6i6.
+- Hardware always starts read-only, including at login. A locked tray
+  gesture opens the enable dialog. It does not replay the gesture.
+- The simulator has its own tray and never enables login startup.

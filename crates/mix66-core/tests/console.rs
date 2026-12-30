@@ -233,3 +233,55 @@ fn no_source_remap_during_isolation() {
     assert!(commit(&mut d, &m, Edit::Routes(vec![(7, "Off".into())])).is_err());
     assert_eq!(before, d.state().unwrap());
 }
+
+#[test]
+fn monitor_mute_replaces_only_the_first_output_pair_solo() {
+    let mut sim = Simulator::default();
+    let m = Mixer::new(sim.state().unwrap())
+        .edited(Edit::OutputListen(0, Solo))
+        .unwrap()
+        .edited(Edit::OutputListen(2, Solo))
+        .unwrap();
+    let m = m.edited(Edit::MonitorMute).unwrap();
+    assert_eq!(m.effective().mute, [true, true, false, true]);
+    let m = m.edited(Edit::MonitorMute).unwrap();
+    assert_eq!(m.effective().mute, [false, false, false, true]);
+}
+
+#[test]
+fn matrix_validates_all_sends_before_commit_and_splits_edited_pair() {
+    let mut sim = Simulator::default();
+    let m = Mixer::new(sim.state().unwrap());
+    assert!(m.links[0][1]);
+    assert!(
+        commit(
+            &mut sim,
+            &m,
+            Edit::Matrix(vec![], vec![(2, 1, -4.), (3, 0, 22.)])
+        )
+        .is_err()
+    );
+    assert!(sim.state().unwrap().same_controls(&m.state));
+    let next = commit(&mut sim, &m, Edit::Matrix(vec![], vec![(2, 1, -4.)])).unwrap();
+    assert!(!next.links[0][1]);
+    assert!(next.links[1][1]);
+    assert_eq!(next.pan[0][2], 4);
+    assert_eq!(next.pan[0][3], 184);
+}
+#[test]
+fn grouping_digital_strips_never_changes_the_device() {
+    let (_, m) = setup();
+    let pcm = m
+        .state
+        .profile
+        .pairs
+        .iter()
+        .position(|(l, _)| l == "PCM 1")
+        .unwrap();
+    let split = m.edited(Edit::GroupDigital(false)).unwrap();
+    assert!(!split.links[0][pcm]);
+    assert!(split.links[0][1]);
+    let grouped = split.edited(Edit::GroupDigital(true)).unwrap();
+    assert!(grouped.links[0][pcm]);
+    assert!(grouped.effective().same_controls(&m.state));
+}

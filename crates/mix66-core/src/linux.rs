@@ -233,6 +233,22 @@ impl Scarlett {
     }
 }
 impl Backend for Scarlett {
+    fn recovery_key(&self) -> Option<String> {
+        let serial = fs::read_to_string(format!(
+            "/sys/class/sound/card{}/device/../serial",
+            self.identity.0
+        ))
+        .ok()?;
+        let serial = serial.trim();
+        if serial.is_empty()
+            || !serial
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+        {
+            return None;
+        }
+        Some(format!("{}-{serial}", self.identity.2.id))
+    }
     fn enable(&mut self) -> Result<()> {
         if self.identity != identity()? {
             return Err("Device changed".into());

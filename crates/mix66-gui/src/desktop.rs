@@ -1,0 +1,258 @@
+use crate::{
+    App, controls, egui,
+    i18n::tr,
+    session::Command,
+    settings,
+    tray::{Action, State},
+};
+use mix66_core::{Edit, Mixer};
+use std::{cell::RefCell, rc::Rc, time::Duration};
+pub struct Window(pub Rc<RefCell<App>>);
+impl eframe::App for Window {
+    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        let mut app = self.0.borrow_mut();
+        app.pump(Some(ctx));
+        if ctx.input(|i| i.viewport().close_requested()) && !app.exit {
+            let quit = !app.tray.available();
+            app.request_close(quit);
+        }
+        if app.exit || app.hidden {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+        if ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
+        if app.closing {
+            ctx.request_repaint_after(Duration::from_millis(50));
+            egui::Modal::new("exit".into()).show(ctx, |ui| {
+                ui.heading(tr("Quit mixer?"));
+                if !app.draft.is_empty() {
+                    ui.label(tr("Pending changes will be discarded."));
+                }
+                if !app.sim {
+                    ui.label(tr(
+                        "Closing now leaves hardware gains at their current values.",
+                    ));
+                }
+                if ui.button(tr("Keep open")).clicked() {
+                    app.closing = false;
+                }
+                if ui.button(tr("Quit")).clicked() {
+                    app.exit = true;
+                }
+            });
+        }
+        let old = app.prefs;
+        let start = app.start;
+        if app.compact {
+            ctx.request_repaint_after(Duration::from_millis(50));
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.heading(tr("Monitor volume"));
+                let s = app.shared.0.lock().unwrap();
+                let s = app.shared.1.wait_while(s, |s| s.pending.is_some()).unwrap();
+                let mut edit = None;
+                if let Some(m) = &s.mixer {
+                    ui.add_enabled_ui(s.live, |ui| controls::volume(ui, m, &mut edit));
+                }
+                if !s.message.is_empty() {
+                    ui.label(tr(&s.message));
+                }
+                drop(s);
+                if let Some(e) = edit {
+                    app.submit(e);
+                }
+                if ui.button(tr("Open mixer")).clicked() {
+                    app.show(Some(ctx), 1, false);
+                }
+            });
+        } else {
+            app.render(ctx);
+        }
+        if old != app.prefs {
+            app.prefs.apply(ctx);
+            if let Err(e) = app.prefs.save() {
+                app.error = e.to_string();
+            }
+        }
+        if start != app.start {
+            app.save_start();
+        }
+        if !app.error.is_empty() {
+            egui::Window::new(tr("Settings"))
+                .id("desktop-error".into())
+                .show(ctx, |ui| {
+                    ui.label(&app.error);
+                    if ui.button("OK").clicked() {
+                        app.error.clear();
+                    }
+                });
+        }
+    }
+}
+fn wheel(m: &Mixer, d: i32) -> Edit {
+    Edit::Monitors((m.state.gain[0].max(m.state.gain[1]) + d).clamp(-127, 0))
+}
+impl App {
+    fn save_start(&mut self) {
+        if let Err(e) = settings::autostart(self.start) {
+            self.start = settings::enabled();
+            self.error = e.to_string();
+            self.hidden = false;
+        }
+    }
+    fn request_close(&mut self, quit: bool) {
+        if !quit {
+            self.confirm = false;
+            self.hidden = true;
+            return;
+        }
+        let s = self.shared.0.lock().unwrap();
+        if !self.draft.is_empty() || (!self.sim && s.mixer.as_ref().is_some_and(Mixer::isolated)) {
+            self.closing = true;
+            self.hidden = false;
+        } else {
+            self.exit = true;
+        }
+    }
+    fn show(&mut self, ctx: Option<&egui::Context>, view: usize, compact: bool) {
+        self.hidden = false;
+        self.view = view;
+        if let Some(ctx) = ctx {
+            use egui::ViewportCommand::*;
+            if self.compact != compact {
+                let (size, min) = dimensions(compact);
+                ctx.send_viewport_cmd(MinInnerSize(min.into()));
+                ctx.send_viewport_cmd(InnerSize(size.into()));
+            }
+            ctx.send_viewport_cmd(Minimized(false));
+            ctx.send_viewport_cmd(Focus);
+        }
+        self.compact = compact;
+    }
+    fn submit(&self, e: Edit) {
+        let mut s = self.shared.0.lock().unwrap();
+        if s.live && s.pending.is_none() {
+            s.pending = Some(Command::Edit(e));
+            self.shared.1.notify_all();
+        }
+    }
+    fn pump(&mut self, ctx: Option<&egui::Context>) {
+        let mut s = self.shared.0.lock().unwrap();
+        s = self
+            .shared
+            .1
+            .wait_while(s, |s| s.pending.is_some())
+            .unwrap();
+        let mut state = State {
+            prefs: self.prefs,
+            sim: self.sim,
+            start: self.start,
+            live: s.live,
+            ..Default::default()
+        };
+        if let Some(m) = &s.mixer {
+            state.gain.copy_from_slice(&m.state.gain[..2]);
+            state.mute.copy_from_slice(&m.effective().mute[..2]);
+        }
+        let failed = !s.message.is_empty()
+            && !s.message.starts_with("External monitor")
+            && s.message != self.last_message
+            && (s.live || s.mixer.is_some());
+        self.last_message.clone_from(&s.message);
+        drop(s);
+        self.tray.sync(state);
+        if failed && self.hidden {
+            self.show(ctx, 1, false);
+        }
+        let action = if ctx.is_some() {
+            self.tray.rx.try_recv().ok()
+        } else {
+            self.tray.rx.recv_timeout(Duration::from_millis(150)).ok()
+        };
+        match action {
+            Some(Action::Open) => self.show(ctx, 1, false),
+            Some(Action::Settings) => self.show(ctx, 7, false),
+            Some(Action::Hide) if self.tray.available() => self.request_close(false),
+            Some(Action::Quit) => {
+                // Let the hidden tray finish its D-Bus Event reply before shutdown.
+                if ctx.is_none() {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                self.request_close(true)
+            }
+            Some(Action::Start) if !self.sim => {
+                self.start = !self.start;
+                self.save_start();
+            }
+            Some(Action::Volume) if state.live => self.show(ctx, 1, true),
+            Some(Action::Mute) if state.live => self.submit(Edit::MonitorMute),
+            Some(Action::Wheel(d)) if state.live => {
+                let mut s = self.shared.0.lock().unwrap();
+                if s.live
+                    && let Some(m) = &s.mixer
+                {
+                    s.pending = Some(Command::Edit(wheel(m, d)));
+                    self.shared.1.notify_all();
+                }
+            }
+            Some(Action::Mute | Action::Volume | Action::Wheel(_)) => {
+                self.show(ctx, 1, false);
+                self.confirm = true;
+            }
+            _ => {}
+        }
+        if !self.tray.available() {
+            self.hidden = false;
+        }
+    }
+}
+fn dimensions(compact: bool) -> ([f32; 2], [f32; 2]) {
+    if compact {
+        ([450., 190.], [360., 160.])
+    } else {
+        ([1110., 790.], [620., 460.])
+    }
+}
+pub fn run(app: App) -> eframe::Result {
+    let app = Rc::new(RefCell::new(app));
+    loop {
+        if app.borrow().exit {
+            return Ok(());
+        }
+        if app.borrow().hidden {
+            app.borrow_mut().pump(None);
+            continue;
+        }
+        let (size, min) = dimensions(app.borrow().compact);
+        let options = eframe::NativeOptions {
+            run_and_return: true,
+            viewport: egui::ViewportBuilder::default()
+                .with_inner_size(size)
+                .with_min_inner_size(min),
+            ..Default::default()
+        };
+        let instance = app.clone();
+        eframe::run_native(
+            "Mix 6i6 • Rust",
+            options,
+            Box::new(move |cc| {
+                instance.borrow().prefs.apply(&cc.egui_ctx);
+                Ok(Box::new(Window(instance)))
+            }),
+        )?;
+        if !app.borrow().hidden {
+            return Ok(());
+        }
+    }
+}
+#[test]
+fn wheel_keeps_balance_at_both_limits() {
+    use mix66_core::{Backend, Simulator};
+    let mut m = Mixer::new(Simulator::default().state().unwrap());
+    m.state.gain[..2].copy_from_slice(&[-127, -120]);
+    for (delta, left, right) in [(-1, -127, -120), (1, -126, -119), (120, -7, 0), (1, -7, 0)] {
+        m = m.edited(wheel(&m, delta)).unwrap();
+        assert_eq!(m.state.gain[..2], [left, right]);
+    }
+}

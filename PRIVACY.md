@@ -1,9 +1,19 @@
 # Privacy
 
 Mix 6i6 reads USB model identifiers, mixer settings, routing and numeric
-peak levels locally. It keeps the current snapshot and temporary isolation values in memory.
-Live edits change hardware settings that may persist after the app closes. It opens no
-audio capture stream and saves no recordings or user settings.
+peak levels locally. Live edits can persist on the hardware. The app opens
+no audio capture stream and saves no recordings.
+
+Preferences live in `$XDG_CONFIG_HOME/mix66-rust` (normally
+`~/.config/mix66-rust`). In the absence of Rust preferences the app reads
+language, theme and icon defaults from `mix66/settings.json`. It never edits
+that file. During isolation the Rust directory can contain a file named
+with the device serial number holding routing, gains, stereo links and
+listening state. Clearing isolation removes that record. Do not publish it.
+
+The optional login entry is `autostart/io.github.m411s.mix66-rust.desktop`
+under the same XDG config root. Tray status and commands use the local
+desktop session bus.
 
 The application has no analytics, update service or network client.
 Cargo downloads dependencies during the initial build. Probe output and

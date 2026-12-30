@@ -1,0 +1,297 @@
+use crate::{
+    channel,
+    controls::{preamp, volume},
+    egui,
+    i18n::tr,
+};
+use mix66_core::{Edit, Mixer, bus_name, dbfs};
+use std::collections::BTreeMap;
+
+#[derive(Default)]
+pub struct Draft {
+    pub routes: BTreeMap<usize, String>,
+    pub sends: BTreeMap<(usize, usize), f32>,
+    confirm: bool,
+}
+impl Draft {
+    pub fn is_empty(&self) -> bool {
+        self.routes.is_empty() && self.sends.is_empty()
+    }
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+    pub fn toolbar(&mut self, ui: &mut egui::Ui, m: &Mixer, live: bool, edit: &mut Option<Edit>) {
+        if self.is_empty() {
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(format!(
+                "{} {}",
+                self.routes.len() + self.sends.len(),
+                tr("pending changes")
+            ));
+            if ui.button(tr("Discard")).clicked() {
+                self.clear();
+            }
+            if ui
+                .add_enabled(live, egui::Button::new(tr("Apply")))
+                .clicked()
+            {
+                self.confirm = true;
+            }
+        });
+        if self.confirm {
+            egui::Modal::new("apply".into()).show(ui.ctx(), |ui| {
+                ui.heading(tr("Apply changes?"));
+                ui.label(tr("Lower monitor volume before applying routes."));
+                egui::ScrollArea::vertical()
+                    .max_height(300.)
+                    .show(ui, |ui| {
+                        for (&i, name) in &self.routes {
+                            let (dest, n) = m.state.profile.destination(i);
+                            ui.label(format!(
+                                "{} {n}    {} → {name}",
+                                tr(dest),
+                                m.state.routes[i]
+                            ));
+                        }
+                        for (&(i, b), v) in &self.sends {
+                            ui.label(format!(
+                                "Slot {} · Mix {}    {} → {v} dB",
+                                i + 1,
+                                bus_name(b),
+                                m.state.mix[i][b]
+                            ));
+                        }
+                    });
+                if ui.button(tr("Cancel")).clicked() {
+                    self.confirm = false;
+                }
+                if ui
+                    .add_enabled(live, egui::Button::new(tr("Apply")))
+                    .clicked()
+                {
+                    *edit = Some(Edit::Matrix(
+                        self.routes.iter().map(|(&i, n)| (i, n.clone())).collect(),
+                        self.sends.iter().map(|(&(i, b), &v)| (i, b, v)).collect(),
+                    ));
+                    self.clear();
+                }
+            });
+        }
+    }
+    fn source(&mut self, ui: &mut egui::Ui, m: &Mixer, i: usize, live: bool) {
+        let s = &m.state;
+        let old = &s.routes[i];
+        let mut value = self.routes.get(&i).unwrap_or(old).clone();
+        ui.add_enabled_ui(
+            live && !(m.isolated() && s.profile.mix_range().contains(&i)),
+            |ui| {
+                egui::ComboBox::from_id_salt(("source", i))
+                    .selected_text(&value)
+                    .show_ui(ui, |ui| {
+                        for src in s
+                            .profile
+                            .sources
+                            .iter()
+                            .filter(|src| s.profile.allowed(i, src))
+                        {
+                            ui.selectable_value(&mut value, src.clone(), src);
+                        }
+                    });
+            },
+        );
+        if &value == old {
+            self.routes.remove(&i);
+        } else {
+            self.routes.insert(i, value);
+        }
+    }
+    pub fn routes(
+        &mut self,
+        ui: &mut egui::Ui,
+        m: &Mixer,
+        live: bool,
+        range: std::ops::Range<usize>,
+    ) {
+        egui::Grid::new("routes")
+            .striped(true)
+            .spacing([24., 8.])
+            .show(ui, |ui| {
+                for title in ["Destination", "Current", "New source", "Level"] {
+                    ui.strong(tr(title));
+                }
+                ui.end_row();
+                for i in range {
+                    let (dest, n) = m.state.profile.destination(i);
+                    ui.label(format!("{} {n}", tr(dest)));
+                    ui.label(&m.state.routes[i]);
+                    self.source(ui, m, i, live);
+                    ui.monospace(format!("{:.1} dBFS", dbfs(m.state.meters[i])));
+                    ui.end_row();
+                }
+            });
+    }
+    pub fn matrix(
+        &mut self,
+        ui: &mut egui::Ui,
+        m: &Mixer,
+        bus: &mut usize,
+        live: bool,
+        direct: bool,
+        edit: &mut Option<Edit>,
+    ) {
+        let s = &m.state;
+        let b = if direct {
+            0
+        } else {
+            buses(ui, m, bus);
+            *bus
+        };
+        if direct {
+            ui.heading(tr("Direct monitoring"));
+            if s.routes[..2] != ["Mix A", "Mix B"] {
+                ui.label(tr("OUT 1 + 2 routed differently"));
+            }
+            if let Some((l, r)) = m.pair(1) {
+                ui.columns(2, |cols| {
+                    for (side, i) in [l, r].into_iter().enumerate() {
+                        channel(
+                            &mut cols[0],
+                            format!("IN {}", side + 3),
+                            s.routes[s.slot(i)].clone(),
+                            Some(s.meters[s.slot(i)]),
+                        );
+                        channel(
+                            &mut cols[1],
+                            format!("OUT {}", side + 1),
+                            s.routes[side].clone(),
+                            Some(s.meters[side]),
+                        );
+                    }
+                });
+                let [a, c] = [s.mix[l][0], s.mix[l][1]];
+                let [d, e] = [s.mix[r][0], s.mix[r][1]];
+                ui.strong(tr(if m.links[0][1] {
+                    "Stereo · 3 left / 4 right"
+                } else if a == c && d == e {
+                    "Dual mono · centred"
+                } else {
+                    "Custom mix"
+                }));
+            } else {
+                ui.label(tr("Assign inputs 3 and 4 once each in the matrix."));
+            }
+            ui.add_enabled_ui(live, |ui| {
+                pairs(ui, m, b, edit);
+                volume(ui, m, edit);
+            });
+        }
+        ui.add_space(10.);
+        ui.weak(tr(
+            "Matrix edits are staged. Editing an individual send splits its stereo pair.",
+        ));
+        egui::ScrollArea::horizontal().show(ui, |ui| {
+            egui::Grid::new("matrix")
+                .striped(true)
+                .spacing([14., 7.])
+                .show(ui, |ui| {
+                    ui.strong("Slot");
+                    ui.strong(tr("Source for all mixes"));
+                    for j in 2 * b..2 * b + 2 {
+                        ui.strong(format!("Mix {}", bus_name(j)));
+                    }
+                    ui.end_row();
+                    for i in 0..s.profile.slots {
+                        let dest = s.slot(i);
+                        if direct && !matches!(s.routes[dest].as_str(), "Analogue 3" | "Analogue 4")
+                        {
+                            continue;
+                        }
+                        ui.monospace(format!("{:02}", i + 1));
+                        if direct {
+                            ui.label(&s.routes[dest]);
+                        } else {
+                            self.source(ui, m, dest, live);
+                        }
+                        for j in 2 * b..2 * b + 2 {
+                            let old = s.mix[i][j];
+                            let mut v = *self.sends.get(&(i, j)).unwrap_or(&old);
+                            if ui
+                                .add_enabled(
+                                    live,
+                                    egui::Slider::new(&mut v, -80.0..=12.)
+                                        .step_by(0.5)
+                                        .suffix(" dB"),
+                                )
+                                .changed()
+                            {
+                                if v == old {
+                                    self.sends.remove(&(i, j));
+                                } else {
+                                    self.sends.insert((i, j), v);
+                                }
+                            }
+                        }
+                        ui.end_row();
+                    }
+                });
+        });
+    }
+}
+pub fn buses(ui: &mut egui::Ui, m: &Mixer, bus: &mut usize) {
+    ui.horizontal_wrapped(|ui| {
+        for i in 0..m.state.profile.buses / 2 {
+            ui.selectable_value(
+                bus,
+                i,
+                format!("{} / {}", bus_name(2 * i), bus_name(2 * i + 1)),
+            );
+        }
+    });
+}
+pub fn pairs(ui: &mut egui::Ui, m: &Mixer, b: usize, edit: &mut Option<Edit>) {
+    ui.horizontal_wrapped(|ui| {
+        for p in 0..m.state.profile.analogue / 2 {
+            ui.group(|ui| {
+                ui.horizontal(|ui| {
+                    ui.strong(format!("IN {} + {}", 2 * p + 1, 2 * p + 2));
+                    for (linked, name) in [(false, "2 × Mono"), (true, "Stereo")] {
+                        let ready = m.pair(p).is_some();
+                        if ui
+                            .add_enabled(
+                                ready,
+                                egui::Button::selectable(ready && m.links[b][p] == linked, name),
+                            )
+                            .clicked()
+                            && m.links[b][p] != linked
+                        {
+                            *edit = Some(Edit::Pair(b, p, linked))
+                        }
+                    }
+                });
+            });
+        }
+    });
+}
+pub fn inputs(ui: &mut egui::Ui, m: &Mixer, bus: &mut usize, live: bool, edit: &mut Option<Edit>) {
+    buses(ui, m, bus);
+    ui.add_enabled_ui(live, |ui| {
+        pairs(ui, m, *bus, edit);
+        ui.weak(tr("Link at lower gain. Unlink to centre."));
+        ui.add_space(12.);
+        for i in 0..m.state.profile.analogue {
+            let name = format!("Analogue {}", i + 1);
+            ui.horizontal(|ui| {
+                ui.strong(format!("IN {}", i + 1));
+                if i >= m.state.mode.len().max(m.state.pad.len()) {
+                    ui.label("Line");
+                } else {
+                    preamp(ui, m, &name, edit);
+                }
+            });
+            crate::meter(ui, m.state.level(&name));
+            ui.add_space(8.);
+        }
+    });
+}

@@ -6,6 +6,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Linux tray with linked volume, scroll and middle-click controls, icon styles and opt-in autostart.
+- German and English UI with system, dark and light appearance preferences.
+- Direct monitoring, matrix previews, input and USB routing pages, peak hold and digital grouping.
+- Per-device mute and solo recovery after matching the observed mixer state.
+
 - Dynamic mixer profiles with a simulator picker for the 6i6 Gen 2, 8i6 Gen 3 and 18i8 Gen 2.
 - Interactive mixer, input modes, monitor controls, solo and staged routing on Linux.
 - Hardware-free simulator and automated mixer tests.

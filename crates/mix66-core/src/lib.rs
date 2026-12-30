@@ -44,6 +44,10 @@ impl Snapshot {
     }
 }
 pub trait Backend {
+    /// Local key for matching a saved listening state. Never used by the simulator.
+    fn recovery_key(&self) -> Option<String> {
+        None
+    }
     fn enable(&mut self) -> Result<()> {
         Err("Read only".into())
     }

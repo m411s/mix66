@@ -29,6 +29,10 @@ See [setup](docs/deployment.md) and the [usage guide](docs/usage.md).
 List models with `cargo run --locked -- --profiles`. Use the model picker
 in simulation or pass a profile ID after `--simulate`.
 
+The mixer includes direct monitoring, staged matrix edits, USB routing,
+peak meters and a Linux tray. In **Settings** choose German or English
+and a system, dark or light appearance. See [desktop controls](docs/usage.md#desktop).
+
 ## Development
 
 The [core](crates/mix66-core) owns the mixer model, simulation and ALSA access.
