@@ -6,7 +6,7 @@ A Linux mixer for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust and egui
 
 ## Status
 
-Early prototype. **Hardware starts read-only.** The simulator provides a working
+Early prototype. **Hardware starts read-only by default.** The simulator provides a working
 mixer without opening an audio device. Live ALSA writes are experimental.
 The 8i6 Gen 3 and 18i8 Gen 2 are available as [simulator profiles](docs/usage.md#device-profiles).
 Use one active controller at a time and lower the monitor and headphone
@@ -23,7 +23,7 @@ cargo run --locked
 ```
 
 The first command runs the simulator. The second checks a connected device
-without writing. The third starts the hardware UI in read-only mode.
+without writing. The third starts the hardware UI with your saved startup preference.
 See [setup](docs/deployment.md) and the [usage guide](docs/usage.md).
 
 List models with `cargo run --locked -- --profiles`. Use the model picker

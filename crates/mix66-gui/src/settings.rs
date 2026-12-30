@@ -192,3 +192,73 @@ fn settings_and_desktop_entry() {
     );
     assert!(desktop(Path::new("/a\nb")).is_err());
 }
+
+/// Per-unit opt-in, deliberately separate from imported Python preferences.
+pub struct StartupControl {
+    path: PathBuf,
+    pub enabled: bool,
+}
+impl StartupControl {
+    pub fn for_device(key: &str) -> Self {
+        Self::load(data().join(format!("startup-{key}.json")))
+    }
+    fn load(path: PathBuf) -> Self {
+        let enabled = fs::read(&path).is_ok_and(|bytes| bytes == b"true");
+        Self { path, enabled }
+    }
+    fn save(&mut self, enabled: bool) -> io::Result<()> {
+        write(&self.path, if enabled { b"true" } else { b"false" })?;
+        self.enabled = enabled;
+        Ok(())
+    }
+}
+
+pub fn startup_option(
+    ui: &mut egui::Ui,
+    lang: Lang,
+    control: Option<&mut StartupControl>,
+    error: &mut String,
+) {
+    ui.separator();
+    let Some(control) = control else {
+        ui.weak(lang.text(
+            "Connect an identifiable Scarlett to configure startup control.",
+            "Für diese Option muss ein eindeutig erkennbares Scarlett angeschlossen sein.",
+        ));
+        return;
+    };
+    let mut enabled = control.enabled;
+    if ui
+        .checkbox(
+            &mut enabled,
+            lang.text(
+                "Automatically enable controls for this device at startup",
+                "Steuerung für dieses Gerät beim Start automatisch aktivieren",
+            ),
+        )
+        .changed()
+        && let Err(e) = control.save(enabled)
+    {
+        *error = format!("{} {e}", crate::i18n::tr("Settings could not be saved."));
+    }
+    ui.weak(lang.text("Takes effect at the next launch, including tray startup. Use only one controller at a time.",
+        "Gilt ab dem nächsten Start, auch im Tray. Nur eine App gleichzeitig zur Steuerung verwenden."));
+}
+
+#[test]
+fn startup_permission_is_explicit_persistent_and_device_specific() {
+    let dir = std::env::temp_dir().join(format!("mix66-controls-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let path = dir.join("first.json");
+    let mut pref = StartupControl::load(path.clone());
+    assert!(!pref.enabled);
+    pref.save(true).unwrap();
+    assert!(StartupControl::load(path.clone()).enabled);
+    assert!(!StartupControl::load(dir.join("second.json")).enabled);
+    pref.save(false).unwrap();
+    assert!(!StartupControl::load(path.clone()).enabled);
+    fs::write(&path, b"invalid").unwrap();
+    assert!(!StartupControl::load(path.clone()).enabled);
+    fs::remove_file(path).unwrap();
+    fs::remove_dir(dir).unwrap();
+}

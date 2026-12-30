@@ -13,6 +13,7 @@ pub enum Command {
 }
 #[derive(Default)]
 pub struct Session {
+    pub startup: Option<crate::settings::StartupControl>,
     pub mixer: Option<Mixer>,
     pub live: bool,
     pub message: String,
@@ -30,6 +31,7 @@ pub fn start(sim: Option<&'static Profile>) -> Shared {
                 s.pending = None;
                 s.live = false;
                 s.mixer = None;
+                s.startup = None;
                 s.message = e;
                 shared.1.notify_all();
             }
@@ -38,6 +40,26 @@ pub fn start(sim: Option<&'static Profile>) -> Shared {
     });
     session
 }
+fn arm(dev: &mut dyn Backend, mixer: &Mixer) -> Result<()> {
+    if !dev.state()?.same_controls(&mixer.effective()) {
+        return Err("Controls changed. Reconnecting read-only.".into());
+    }
+    dev.enable()
+}
+
+fn arm_on_start(
+    dev: &mut dyn Backend,
+    mixer: &Mixer,
+    generation: u64,
+    enabled: bool,
+) -> Result<bool> {
+    if generation != 0 || !enabled {
+        return Ok(false);
+    }
+    arm(dev, mixer)?;
+    Ok(true)
+}
+
 fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
     let mut dev: Box<dyn Backend> = if let Some(p) = sim {
         Box::new(Simulator::new(p))
@@ -53,9 +75,16 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
     {
         let mut s = shared.0.lock().unwrap();
         s.pending = None;
-        s.live = sim;
-        s.message.clear();
+        s.startup = dev
+            .recovery_key()
+            .map(|key| crate::settings::StartupControl::for_device(&key));
+        let enabled = s.startup.as_ref().is_some_and(|pref| pref.enabled);
+        let generation = s.generation;
+        // Consume the startup opportunity even if opening writable access fails.
         s.generation += 1;
+        s.live = false;
+        s.live = sim || arm_on_start(dev.as_mut(), &mixer, generation, enabled)?;
+        s.message.clear();
     }
     loop {
         let mut s = shared.0.lock().unwrap();
@@ -67,10 +96,7 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
                 s.generation += 1;
             }
             Some(Command::Arm) if !s.live => {
-                if !dev.state()?.same_controls(&mixer.effective()) {
-                    return Err("Controls changed. Reconnecting read-only.".into());
-                }
-                dev.enable()?;
+                arm(dev.as_mut(), &mixer)?;
                 s.live = true;
                 s.message.clear();
             }
@@ -100,6 +126,9 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
                 if !sim {
                     dev = Box::new(connect()?);
                 }
+                s.startup = dev
+                    .recovery_key()
+                    .map(|key| crate::settings::StartupControl::for_device(&key));
                 path = dev
                     .recovery_key()
                     .map(|id| crate::settings::data().join(format!("listen-{id}.json")));
@@ -148,4 +177,34 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
                 .unwrap(),
         );
     }
+}
+
+#[test]
+fn automatic_control_is_startup_only_and_checks_the_snapshot() {
+    use mix66_core::{Change, Snapshot};
+    struct Device(Simulator, usize);
+    impl Backend for Device {
+        fn state(&mut self) -> Result<Snapshot> {
+            self.0.state()
+        }
+        fn meters(&mut self) -> Result<Vec<u16>> {
+            self.0.meters()
+        }
+        fn enable(&mut self) -> Result<()> {
+            self.1 += 1;
+            Ok(())
+        }
+        fn set(&mut self, _: &Change) -> Result<()> {
+            panic!("Startup must never write controls")
+        }
+    }
+    let mut dev = Device(Simulator::default(), 0);
+    let mut m = Mixer::new(dev.state().unwrap());
+    assert!(!arm_on_start(&mut dev, &m, 0, false).unwrap());
+    assert!(!arm_on_start(&mut dev, &m, 1, true).unwrap());
+    assert_eq!(dev.1, 0);
+    assert!(arm_on_start(&mut dev, &m, 0, true).unwrap());
+    m.state.pad[0] = !m.state.pad[0];
+    assert!(arm_on_start(&mut dev, &m, 0, true).is_err());
+    assert_eq!(dev.1, 1);
 }

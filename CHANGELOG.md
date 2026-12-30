@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Optional per-device live control at startup, including tray launches.
+
 - Linux tray with linked volume, scroll and middle-click controls, icon styles and opt-in autostart.
 - German and English UI with system, dark and light appearance preferences.
 - Direct monitoring, matrix previews, input and USB routing pages, peak hold and digital grouping.

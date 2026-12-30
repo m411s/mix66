@@ -7,7 +7,8 @@ no audio capture stream and saves no recordings.
 Preferences live in `$XDG_CONFIG_HOME/mix66-rust` (normally
 `~/.config/mix66-rust`). In the absence of Rust preferences the app reads
 language, theme and icon defaults from `mix66/settings.json`. It never edits
-that file. During isolation the Rust directory can contain a file named
+that file. The optional startup permission is stored as a boolean in a local
+file named with the model and serial number. During isolation the Rust directory can contain a file named
 with the device serial number holding routing, gains, stereo links and
 listening state. Clearing isolation removes that record. Do not publish it.
 

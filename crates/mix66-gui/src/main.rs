@@ -335,7 +335,17 @@ impl App {
                             self.view == 5,
                             &mut edit,
                         ),
-                        7 => self.prefs.show(ui, &mut self.start, self.sim),
+                        7 => {
+                            self.prefs.show(ui, &mut self.start, self.sim);
+                            if !self.sim {
+                                settings::startup_option(
+                                    ui,
+                                    self.prefs.language,
+                                    session.startup.as_mut(),
+                                    &mut self.error,
+                                );
+                            }
+                        }
                         _ => {
                             ui.weak(tr("Signal to computer · PipeWire stays unchanged"));
                             self.draft.routes(

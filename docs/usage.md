@@ -7,7 +7,7 @@
   simulator never opens the Scarlett and resets when the process exits.
 - **Read only** is the default for hardware. Connect exactly one supported
   interface. The window continues to follow device changes.
-- **Live** requires choosing **Enable controls** and confirming. Lower your
+- **Live** can be enabled by choosing **Enable controls** and confirming. Lower your
   monitor and headphone levels first. Avoid editing in another control app
   at the same time. **Lock** reopens the device read-only. Reconnection
   also resets write access.
@@ -108,6 +108,19 @@ from the tray to exit. Without a tray, closing the window exits the app.
   the icon changes both monitors by 1 dB per event. Middle-click toggles
   mute for OUT 1/2 and clears solo on this pair. Gesture support depends
   on the desktop. These controls also affect headphones 1 on the 6i6.
-- Hardware always starts read-only, including at login. A locked tray
+- Hardware defaults to read-only, including at login. A locked tray
   gesture opens the enable dialog. It does not replay the gesture.
 - The simulator has its own tray and never enables login startup.
+
+## Automatic control at startup
+
+In hardware mode open **Settings** and select **Automatically enable
+controls for this device at startup**. The setting applies from the next
+launch, including login and tray startup. It affects only the identified
+unit. Uncheck it to return to read-only startup. Use **Lock** to stop
+live control in the current session.
+
+The first successful device connection checks the saved preference and
+the current mixer state before enabling controls. No levels or routes are
+written at startup. Reloading, reconnecting or failing the check returns
+to read-only mode. The probe always stays read-only.
