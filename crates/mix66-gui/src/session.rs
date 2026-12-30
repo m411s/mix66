@@ -1,4 +1,4 @@
-use mix66_core::{Backend, Edit, Mixer, Result, Simulator, commit, connect};
+use mix66_core::{Backend, Edit, Mixer, Profile, Result, Simulator, commit, connect};
 use std::{
     sync::{Arc, Condvar, Mutex},
     thread,
@@ -6,6 +6,7 @@ use std::{
 };
 
 pub enum Command {
+    Select(&'static Profile),
     Arm,
     Edit(Edit),
     Reload,
@@ -19,7 +20,7 @@ pub struct Session {
     pub generation: u64,
 }
 pub type Shared = Arc<(Mutex<Session>, Condvar)>;
-pub fn start(sim: bool) -> Shared {
+pub fn start(sim: Option<&'static Profile>) -> Shared {
     let session = Shared::default();
     let shared = session.clone();
     thread::spawn(move || {
@@ -37,12 +38,13 @@ pub fn start(sim: bool) -> Shared {
     });
     session
 }
-fn run(shared: &Shared, sim: bool) -> Result<()> {
-    let mut dev: Box<dyn Backend> = if sim {
-        Box::<Simulator>::default()
+fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
+    let mut dev: Box<dyn Backend> = if let Some(p) = sim {
+        Box::new(Simulator::new(p))
     } else {
         Box::new(connect()?)
     };
+    let sim = sim.is_some();
     let mut mixer = Mixer::new(dev.state()?);
     let mut last = Instant::now();
     {
@@ -55,6 +57,12 @@ fn run(shared: &Shared, sim: bool) -> Result<()> {
     loop {
         let mut s = shared.0.lock().unwrap();
         match s.pending.take() {
+            Some(Command::Select(profile)) if sim => {
+                dev = Box::new(Simulator::new(profile));
+                mixer = Mixer::new(dev.state()?);
+                s.message.clear();
+                s.generation += 1;
+            }
             Some(Command::Arm) if !s.live => {
                 if !dev.state()?.same_controls(&mixer.effective()) {
                     return Err("Controls changed. Reconnecting read-only.".into());
@@ -94,11 +102,11 @@ fn run(shared: &Shared, sim: bool) -> Result<()> {
             mixer.state.sync.clone_from(&observed.sync);
             if !observed.same_controls(&mixer.effective()) {
                 let mut reconciled = mixer.clone();
-                reconciled.state.gain = observed.gain;
-                reconciled.state.pad = observed.pad;
+                reconciled.state.gain.clone_from(&observed.gain);
+                reconciled.state.pad.clone_from(&observed.pad);
                 reconciled.state.mode.clone_from(&observed.mode);
                 if !mixer.outputs.contains(&mix66_core::Listen::Solo) {
-                    reconciled.state.mute = observed.mute;
+                    reconciled.state.mute.clone_from(&observed.mute);
                 }
                 if reconciled.effective().same_controls(&observed) {
                     mixer = reconciled;

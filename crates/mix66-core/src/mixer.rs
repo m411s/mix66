@@ -1,43 +1,5 @@
-use crate::{Backend, Snapshot};
+use crate::{Backend, Profile, Snapshot};
 pub type Result<T> = std::result::Result<T, String>;
-pub const SOURCES: [&str; 23] = [
-    "Off",
-    "Analogue 1",
-    "Analogue 2",
-    "Analogue 3",
-    "Analogue 4",
-    "S/PDIF 1",
-    "S/PDIF 2",
-    "Mix A",
-    "Mix B",
-    "Mix C",
-    "Mix D",
-    "Mix E",
-    "Mix F",
-    "Mix G",
-    "Mix H",
-    "Mix I",
-    "Mix J",
-    "PCM 1",
-    "PCM 2",
-    "PCM 3",
-    "PCM 4",
-    "PCM 5",
-    "PCM 6",
-];
-pub const PAIRS: [(&str, &str); 6] = [
-    ("Analogue 1", "Analogue 2"),
-    ("Analogue 3", "Analogue 4"),
-    ("PCM 1", "PCM 2"),
-    ("PCM 3", "PCM 4"),
-    ("PCM 5", "PCM 6"),
-    ("S/PDIF 1", "S/PDIF 2"),
-];
-
-pub fn allowed(dest: usize, src: &str) -> bool {
-    dest < 30 && SOURCES.contains(&src) && !((6..24).contains(&dest) && src.starts_with("Mix "))
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
     Gain(usize, i32),
@@ -48,15 +10,19 @@ pub enum Change {
     Route(usize, String),
 }
 impl Change {
-    pub fn validate(&self) -> Result<()> {
+    pub fn validate(&self, profile: &Profile) -> Result<()> {
         let ok = match self {
-            Self::Gain(i, g) => *i < 4 && (-127..=0).contains(g),
-            Self::Mute(i, _) => *i < 4,
-            Self::Instrument(i, _) | Self::Pad(i, _) => *i < 2,
+            Self::Gain(i, g) => *i < profile.outputs && (-127..=0).contains(g),
+            Self::Mute(i, _) => *i < profile.outputs,
+            Self::Instrument(i, _) => *i < profile.instruments,
+            Self::Pad(i, _) => *i < profile.pads,
             Self::Send(i, b, g) => {
-                *i < 18 && *b < 10 && (-80.0..=12.0).contains(g) && (g * 2.).fract() == 0.
+                *i < profile.slots
+                    && *b < profile.buses
+                    && (-80.0..=12.0).contains(g)
+                    && (g * 2.).fract() == 0.
             }
-            Self::Route(i, s) => allowed(*i, s),
+            Self::Route(i, s) => profile.allowed(*i, s),
         };
         if ok {
             Ok(())
@@ -65,7 +31,7 @@ impl Change {
         }
     }
     pub(crate) fn apply(&self, s: &mut Snapshot) -> Result<()> {
-        self.validate()?;
+        self.validate(s.profile)?;
         match *self {
             Self::Gain(i, v) => s.gain[i] = v,
             Self::Mute(i, v) => s.mute[i] = v,
@@ -102,15 +68,15 @@ pub enum Edit {
 #[derive(Clone, Debug)]
 pub struct Mixer {
     pub state: Snapshot,
-    pub inputs: [[Listen; 18]; 5],
-    pub outputs: [Listen; 4],
-    pub links: [[bool; 6]; 5],
-    pub pan: [[i32; 18]; 5],
+    pub inputs: Vec<Vec<Listen>>,
+    pub outputs: Vec<Listen>,
+    pub links: Vec<Vec<bool>>,
+    pub pan: Vec<Vec<i32>>,
 }
 fn slots(s: &Snapshot, pair: usize) -> Option<(usize, usize)> {
-    let &(a, b) = PAIRS.get(pair)?;
+    let (a, b) = s.profile.pairs.get(pair)?;
     let find = |name: &str| {
-        let mut matches = s.routes[6..24]
+        let mut matches = s.routes[s.profile.mix_range()]
             .iter()
             .enumerate()
             .filter(|(_, v)| *v == name);
@@ -132,21 +98,22 @@ fn atten(left: f32, right: f32) -> i32 {
 }
 impl Mixer {
     pub fn new(state: Snapshot) -> Self {
+        let profile = state.profile;
         let mut m = Self {
             state,
-            inputs: [[Listen::Normal; 18]; 5],
-            outputs: [Listen::Normal; 4],
-            links: [[false; 6]; 5],
-            pan: [[0; 18]; 5],
+            inputs: vec![vec![Listen::Normal; profile.slots]; profile.buses / 2],
+            outputs: vec![Listen::Normal; profile.outputs],
+            links: vec![vec![false; profile.pairs.len()]; profile.buses / 2],
+            pan: vec![vec![0; profile.slots]; profile.buses / 2],
         };
-        for bus in 0..5 {
+        for bus in 0..profile.buses / 2 {
             let j = 2 * bus;
             for (i, row) in m.state.mix.iter().enumerate() {
                 m.pan[bus][i] = atten(row[j], row[j + 1]);
             }
-            for p in 0..6 {
+            for p in 0..profile.pairs.len() {
                 if let Some((a, b)) = slots(&m.state, p) {
-                    let (x, y) = (m.state.mix[a], m.state.mix[b]);
+                    let (x, y) = (&m.state.mix[a], &m.state.mix[b]);
                     m.links[bus][p] =
                         x[j] > -80. && x[j] == y[j + 1] && x[j + 1] == -80. && y[j] == -80.;
                     if m.links[bus][p] {
@@ -186,14 +153,15 @@ impl Mixer {
     }
     pub fn effective(&self) -> Snapshot {
         let mut s = self.state.clone();
-        for b in 0..5 {
-            for i in 0..18 {
-                if s.routes[i + 6] != "Off" && self.suppressed(b, i) {
+        let profile = s.profile;
+        for b in 0..profile.buses / 2 {
+            for i in 0..profile.slots {
+                if s.routes[s.slot(i)] != "Off" && self.suppressed(b, i) {
                     s.mix[i][2 * b..2 * b + 2].fill(-80.);
                 }
             }
         }
-        for i in 0..4 {
+        for i in 0..profile.outputs {
             let first = i / 2 * 2;
             s.mute[i] |= self.outputs[i] != Listen::Solo
                 && self.outputs[first..first + 2].contains(&Listen::Solo);
@@ -203,17 +171,18 @@ impl Mixer {
     pub fn edited(&self, edit: Edit) -> Result<Self> {
         let mut next = self.clone();
         let s = &mut next.state;
+        let profile = s.profile;
         match edit {
             Edit::Instrument(i, v) => Change::Instrument(i, v).apply(s)?,
             Edit::Pad(i, v) => Change::Pad(i, v).apply(s)?,
             Edit::Output(i, v) => Change::Gain(i, v).apply(s)?,
             Edit::Monitors(v) => {
-                Change::Gain(0, v).validate()?;
+                Change::Gain(0, v).validate(s.profile)?;
                 let delta = (v - s.gain[0].max(s.gain[1])).max(-127 - s.gain[0].min(s.gain[1]));
                 s.gain[0] += delta;
                 s.gain[1] += delta;
             }
-            Edit::OutputListen(i, f) if i < 4 => {
+            Edit::OutputListen(i, f) if i < profile.outputs => {
                 if f == Listen::Mute {
                     s.mute[i] = !s.mute[i];
                     next.outputs[i] = Listen::Normal;
@@ -222,7 +191,7 @@ impl Mixer {
                     s.mute[i] = false;
                 }
             }
-            Edit::Pair(b, p, on) if b < 5 => {
+            Edit::Pair(b, p, on) if b < profile.buses / 2 => {
                 let (l, r) = self.pair(p).ok_or("Pair requires two unique sources")?;
                 let j = 2 * b;
                 let peak = |i: usize| s.mix[i][j].max(s.mix[i][j + 1]);
@@ -243,10 +212,13 @@ impl Mixer {
                 next.pan[b][r] = 0;
             }
             Edit::Fader(b, i, g, pan)
-                if b < 5 && i < 18 && s.routes[i + 6] != "Off" && (-184..=184).contains(&pan) =>
+                if b < profile.buses / 2
+                    && i < profile.slots
+                    && s.routes[s.slot(i)] != "Off"
+                    && (-184..=184).contains(&pan) =>
             {
                 let j = b * 2;
-                Change::Send(i, j, g).validate()?;
+                Change::Send(i, j, g).validate(s.profile)?;
                 let l = (g - pan.max(0) as f32 / 2.).max(-80.);
                 let r = (g + pan.min(0) as f32 / 2.).max(-80.);
                 if let Some((a, c)) = self.partner(b, i) {
@@ -258,7 +230,9 @@ impl Mixer {
                     next.pan[b][i] = pan;
                 }
             }
-            Edit::InputListen(b, i, f) if b < 5 && i < 18 && s.routes[i + 6] != "Off" => {
+            Edit::InputListen(b, i, f)
+                if b < profile.buses / 2 && i < profile.slots && s.routes[s.slot(i)] != "Off" =>
+            {
                 let (a, c) = self.partner(b, i).unwrap_or((i, i));
                 let flag = toggle(self.inputs[b][i], f);
                 next.inputs[b][a] = flag;
@@ -266,14 +240,14 @@ impl Mixer {
             }
             Edit::Routes(changes) => {
                 for (i, source) in changes {
-                    if (6..24).contains(&i) && self.isolated() {
+                    if profile.mix_range().contains(&i) && self.isolated() {
                         return Err("Clear mute and solo before changing mixer sources".into());
                     }
                     Change::Route(i, source).apply(s)?;
                 }
-                for p in 0..6 {
+                for p in 0..profile.pairs.len() {
                     if self.pair(p) != slots(s, p) {
-                        for b in 0..5 {
+                        for b in 0..profile.buses / 2 {
                             next.links[b][p] = false;
                             if let Some((left, right)) = self.pair(p) {
                                 for i in [left, right] {
@@ -285,8 +259,8 @@ impl Mixer {
                 }
             }
             Edit::Clear => {
-                next.inputs = [[Listen::Normal; 18]; 5];
-                next.outputs = [Listen::Normal; 4];
+                next.inputs = vec![vec![Listen::Normal; profile.slots]; profile.buses / 2];
+                next.outputs = vec![Listen::Normal; profile.outputs];
             }
             _ => return Err("Invalid mixer edit".into()),
         }
@@ -297,8 +271,9 @@ fn toggle(old: Listen, want: Listen) -> Listen {
     if old == want { Listen::Normal } else { want }
 }
 fn diff(a: &Snapshot, b: &Snapshot) -> Vec<Change> {
+    let profile = a.profile;
     let mut out = vec![];
-    for i in 0..4 {
+    for i in 0..profile.outputs {
         if a.gain[i] != b.gain[i] {
             out.push(Change::Gain(i, b.gain[i]))
         }
@@ -306,22 +281,24 @@ fn diff(a: &Snapshot, b: &Snapshot) -> Vec<Change> {
             out.push(Change::Mute(i, b.mute[i]))
         }
     }
-    for i in 0..2 {
+    for i in 0..profile.instruments {
         if a.mode[i] != b.mode[i] {
             out.push(Change::Instrument(i, b.mode[i] == "Inst"))
         }
+    }
+    for i in 0..profile.pads {
         if a.pad[i] != b.pad[i] {
             out.push(Change::Pad(i, b.pad[i]))
         }
     }
-    for i in 0..18 {
-        for j in 0..10 {
+    for i in 0..profile.slots {
+        for j in 0..profile.buses {
             if a.mix[i][j] != b.mix[i][j] {
                 out.push(Change::Send(i, j, b.mix[i][j]))
             }
         }
     }
-    for i in 0..30 {
+    for i in 0..profile.meters() {
         if a.routes[i] != b.routes[i] {
             out.push(Change::Route(i, b.routes[i].clone()))
         }
@@ -338,7 +315,8 @@ fn diff(a: &Snapshot, b: &Snapshot) -> Vec<Change> {
 }
 impl Snapshot {
     pub fn same_controls(&self, other: &Self) -> bool {
-        self.mode == other.mode
+        self.profile == other.profile
+            && self.mode == other.mode
             && self.pad == other.pad
             && self.gain == other.gain
             && self.mute == other.mute
@@ -354,7 +332,7 @@ pub fn commit(device: &mut dyn Backend, current: &Mixer, edit: Edit) -> Result<M
     let after = next.effective();
     let delta = diff(&before, &after);
     for change in &delta {
-        change.validate()?;
+        change.validate(before.profile)?;
     }
     if !device.state()?.same_controls(&before) {
         return Err("Device changed externally. Reload before editing.".into());

@@ -1,5 +1,5 @@
 use crate::{Color32, egui, meter};
-use mix66_core::{Edit, Listen, Mixer, PAIRS, SOURCES, allowed, dbfs};
+use mix66_core::{Edit, Listen, Mixer, bus_name, dbfs};
 use std::collections::BTreeMap;
 
 fn listen(ui: &mut egui::Ui, muted: bool, solo: bool) -> Option<Listen> {
@@ -44,10 +44,12 @@ pub fn outputs(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>) {
         {
             *edit = Some(Edit::Monitors(volume));
         }
-        ui.weak("Includes headphones 1");
+        if s.profile.shared_headphones {
+            ui.weak("Includes headphones 1");
+        }
     });
     ui.add_space(10.);
-    for i in 0..4 {
+    for i in 0..s.profile.outputs {
         ui.push_id(i, |ui| {
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
@@ -76,22 +78,31 @@ pub fn outputs(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>) {
 }
 
 fn preamp(ui: &mut egui::Ui, m: &Mixer, name: &str, edit: &mut Option<Edit>) {
-    let i = match name {
-        "Analogue 1" => 0,
-        "Analogue 2" => 1,
-        _ => return,
+    let Some(i) = name
+        .strip_prefix("Analogue ")
+        .and_then(|n| n.parse::<usize>().ok())
+        .and_then(|n| n.checked_sub(1))
+    else {
+        return;
     };
+    if i >= m.state.mode.len().max(m.state.pad.len()) {
+        return;
+    }
     ui.push_id(i, |ui| {
         ui.horizontal(|ui| {
             ui.label(format!("{}", i + 1));
-            let inst = m.state.mode[i] == "Inst";
-            if ui
-                .selectable_label(inst, if inst { "Inst" } else { "Line" })
-                .clicked()
-            {
-                *edit = Some(Edit::Instrument(i, !inst));
+            if let Some(mode) = m.state.mode.get(i) {
+                let inst = mode == "Inst";
+                if ui
+                    .selectable_label(inst, if inst { "Inst" } else { "Line" })
+                    .clicked()
+                {
+                    *edit = Some(Edit::Instrument(i, !inst));
+                }
             }
-            let pad = m.state.pad[i];
+            let Some(&pad) = m.state.pad.get(i) else {
+                return;
+            };
             if ui.selectable_label(pad, "Pad").clicked() {
                 *edit = Some(Edit::Pad(i, !pad));
             }
@@ -101,17 +112,18 @@ fn preamp(ui: &mut egui::Ui, m: &Mixer, name: &str, edit: &mut Option<Edit>) {
 
 pub fn mixer(ui: &mut egui::Ui, m: &Mixer, bus: &mut usize, live: bool, edit: &mut Option<Edit>) {
     ui.horizontal_wrapped(|ui| {
-        for (i, b) in ["A / B", "C / D", "E / F", "G / H", "I / J"]
-            .iter()
-            .enumerate()
-        {
-            ui.selectable_value(bus, i, *b);
+        for i in 0..m.state.profile.buses / 2 {
+            ui.selectable_value(
+                bus,
+                i,
+                format!("{} / {}", bus_name(2 * i), bus_name(2 * i + 1)),
+            );
         }
         ui.separator();
         ui.add_enabled_ui(live, |ui| {
             ui.menu_button("Channels", |ui| {
                 ui.strong("Stereo pairs");
-                for (p, (a, b)) in PAIRS.iter().enumerate() {
+                for (p, (a, b)) in m.state.profile.pairs.iter().enumerate() {
                     let mut linked = m.links[*bus][p];
                     if ui
                         .add_enabled(
@@ -138,33 +150,49 @@ pub fn mixer(ui: &mut egui::Ui, m: &Mixer, bus: &mut usize, live: bool, edit: &m
             {
                 *edit = Some(Edit::Monitors(volume));
             }
-            ui.weak("Monitors + headphones 1");
+            if m.state.profile.shared_headphones {
+                ui.weak("Monitors + headphones 1");
+            }
         })
     });
     ui.add_space(8.);
     let b = *bus;
     let s = &m.state;
-    let mut order = (0..18)
-        .filter(|&i| s.routes[i + 6] != "Off")
+    let mut order = (0..s.profile.slots)
+        .filter(|&i| s.routes[s.slot(i)] != "Off")
         .collect::<Vec<_>>();
-    order.sort_by_key(|&i| SOURCES.iter().position(|&x| x == s.routes[i + 6]));
+    order.sort_by_key(|&i| {
+        s.profile
+            .sources
+            .iter()
+            .position(|x| x == &s.routes[s.slot(i)])
+    });
+    let strips = order
+        .iter()
+        .filter(|&&i| m.partner(b, i).is_none_or(|(left, _)| left == i))
+        .count();
+    if strips as f32 * 180. + 300. > ui.available_width() {
+        ui.label("Scroll horizontally for more channels and monitor outputs →");
+    }
     if order.is_empty() {
         ui.label("Assign mixer sources in Routing.");
     }
-    egui::ScrollArea::horizontal().id_salt(b).show(ui, |ui| {
-        ui.horizontal_top(|ui| {
-            for i in order {
-                let pair = m.partner(b, i);
-                if pair.is_some_and(|(a, _)| a != i) {
-                    continue;
+    egui::ScrollArea::horizontal()
+        .id_salt((s.profile.id, b))
+        .show(ui, |ui| {
+            ui.horizontal_top(|ui| {
+                for i in order {
+                    let pair = m.partner(b, i);
+                    if pair.is_some_and(|(a, _)| a != i) {
+                        continue;
+                    }
+                    input_strip(ui, m, b, i, live, edit);
                 }
-                input_strip(ui, m, b, i, live, edit);
-            }
-            for i in 0..2 {
-                output_strip(ui, m, i, live, edit);
-            }
+                for i in 0..2 {
+                    output_strip(ui, m, i, live, edit);
+                }
+            });
         });
-    });
     ui.add_space(7.);
     ui.weak("Line / Inst and Pad affect every mix. Pairing and listening controls apply to the selected mix.");
 }
@@ -199,7 +227,7 @@ fn input_strip(
     let s = &m.state;
     let j = b * 2;
     let right = pair.map_or(i, |(_, r)| r);
-    let name = &s.routes[i + 6];
+    let name = &s.routes[s.slot(i)];
     ui.push_id((b, i), |ui| {
         ui.vertical(|ui| {
             egui::Frame::group(ui.style())
@@ -225,7 +253,10 @@ fn input_strip(
                             format!(
                                 "{} + {}",
                                 name,
-                                s.routes[right + 6].split_whitespace().last().unwrap_or("")
+                                s.routes[s.slot(right)]
+                                    .split_whitespace()
+                                    .last()
+                                    .unwrap_or("")
                             )
                         } else {
                             name.clone()
@@ -238,7 +269,7 @@ fn input_strip(
                         ui.add_enabled_ui(live, |ui| {
                             preamp(ui, m, name, edit);
                             if i != right {
-                                preamp(ui, m, &s.routes[right + 6], edit);
+                                preamp(ui, m, &s.routes[s.slot(right)], edit);
                             }
                         });
                     });
@@ -283,7 +314,7 @@ fn input_strip(
                                 .changed();
                             for slot in [i, right].into_iter().take(if i == right { 1 } else { 2 })
                             {
-                                let raw = s.meters[slot + 6];
+                                let raw = s.meters[s.slot(slot)];
                                 vertical_meter(ui, raw);
                             }
                             ui.vertical(|ui| {
@@ -303,7 +334,7 @@ fn input_strip(
                             *edit = Some(Edit::InputListen(b, i, flag));
                         }
                     });
-                    let peak = |idx: usize| match s.meters[6 + idx] {
+                    let peak = |idx: usize| match s.meters[s.slot(idx)] {
                         0 => "−∞".to_owned(),
                         v => format!("{:.1}", dbfs(v)),
                     };
@@ -342,7 +373,7 @@ fn output_strip(ui: &mut egui::Ui, m: &Mixer, i: usize, live: bool, edit: &mut O
                     });
                     ui.add_enabled_ui(live, |ui| {
                         ui.horizontal(|ui| {
-                            ui.weak("Headphones 1");
+                            ui.weak(m.state.profile.output_label(i));
                         });
                         ui.add_space(ui.spacing().interact_size.y + ui.spacing().item_spacing.y);
                         ui.spacing_mut().slider_width = 210.;
@@ -414,21 +445,22 @@ pub fn routing(
             }
             ui.end_row();
             for (i, source) in m.state.routes.iter().enumerate() {
-                let (name, start) = match i {
-                    0..=3 => ("Analogue out", 0),
-                    4..=5 => ("S/PDIF out", 4),
-                    6..=23 => ("Mixer input", 6),
-                    _ => ("USB capture", 24),
-                };
-                ui.label(format!("{name} {}", i + 1 - start));
+                let (name, number) = m.state.profile.destination(i);
+                ui.label(format!("{name} {number}"));
                 ui.label(source);
                 let mut value = draft.get(&i).unwrap_or(source).clone();
                 ui.add_enabled_ui(live, |ui| {
                     egui::ComboBox::from_id_salt(i)
                         .selected_text(&value)
                         .show_ui(ui, |ui| {
-                            for choice in SOURCES.into_iter().filter(|c| allowed(i, c)) {
-                                ui.selectable_value(&mut value, choice.to_owned(), choice);
+                            for choice in m
+                                .state
+                                .profile
+                                .sources
+                                .iter()
+                                .filter(|c| m.state.profile.allowed(i, c))
+                            {
+                                ui.selectable_value(&mut value, choice.to_owned(), choice.as_str());
                             }
                         });
                 });
@@ -449,22 +481,24 @@ mod tests {
     use mix66_core::{Backend, Simulator};
     #[test]
     fn rendering_all_views_never_submits_an_edit() {
-        let mut sim = Simulator::default();
-        let model = Mixer::new(sim.state().unwrap());
-        let mut draft = BTreeMap::new();
-        let ctx = egui::Context::default();
-        for live in [false, true] {
-            for view in 0..3 {
-                let mut edit = None;
-                let _ = ctx.run(egui::RawInput::default(), |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| match view {
-                        0 => mixer(ui, &model, &mut 0, live, &mut edit),
-                        1 => outputs(ui, &model, &mut edit),
-                        _ => routing(ui, &model, &mut draft, live, &mut edit),
+        for profile in mix66_core::profiles() {
+            let mut sim = Simulator::new(profile);
+            let model = Mixer::new(sim.state().unwrap());
+            let mut draft = BTreeMap::new();
+            let ctx = egui::Context::default();
+            for live in [false, true] {
+                for view in 0..3 {
+                    let mut edit = None;
+                    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| match view {
+                            0 => mixer(ui, &model, &mut (profile.buses / 2 - 1), live, &mut edit),
+                            1 => outputs(ui, &model, &mut edit),
+                            _ => routing(ui, &model, &mut draft, live, &mut edit),
+                        });
                     });
-                });
-                assert!(edit.is_none());
-                assert!(draft.is_empty());
+                    assert!(edit.is_none());
+                    assert!(draft.is_empty());
+                }
             }
         }
     }

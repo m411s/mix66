@@ -151,7 +151,7 @@ impl Backend for Fault {
     fn state(&mut self) -> Result<Snapshot, String> {
         self.inner.state()
     }
-    fn meters(&mut self) -> Result<[u16; 30], String> {
+    fn meters(&mut self) -> Result<Vec<u16>, String> {
         self.inner.meters()
     }
     fn set(&mut self, c: &Change) -> Result<(), String> {

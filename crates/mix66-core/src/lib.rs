@@ -1,4 +1,6 @@
 //! Mixer model and device access for Mix 6i6.
+mod profile;
+pub use profile::*;
 mod mixer;
 mod simulator;
 pub use mixer::*;
@@ -6,16 +8,40 @@ pub use simulator::Simulator;
 #[cfg(target_os = "linux")]
 mod linux;
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
+    pub profile: &'static Profile,
     pub sync: String,
-    pub mode: [String; 2],
-    pub pad: [bool; 2],
-    pub routes: [String; 30],
-    pub gain: [i32; 4],
-    pub mute: [bool; 4],
-    pub mix: [[f32; 10]; 18],
-    pub meters: [u16; 30],
+    pub mode: Vec<String>,
+    pub pad: Vec<bool>,
+    pub routes: Vec<String>,
+    pub gain: Vec<i32>,
+    pub mute: Vec<bool>,
+    pub mix: Vec<Vec<f32>>,
+    pub meters: Vec<u16>,
+}
+impl Default for Snapshot {
+    fn default() -> Self {
+        Self::new(default_profile())
+    }
+}
+impl Snapshot {
+    pub fn new(p: &'static Profile) -> Self {
+        Self {
+            profile: p,
+            sync: String::new(),
+            mode: vec!["Line".into(); p.instruments],
+            pad: vec![false; p.pads],
+            routes: vec!["Off".into(); p.meters()],
+            gain: vec![0; p.outputs],
+            mute: vec![false; p.outputs],
+            mix: vec![vec![-80.; p.buses]; p.slots],
+            meters: vec![0; p.meters()],
+        }
+    }
+    pub fn slot(&self, i: usize) -> usize {
+        self.profile.mix_range().start + i
+    }
 }
 pub trait Backend {
     fn enable(&mut self) -> Result<()> {
@@ -25,7 +51,7 @@ pub trait Backend {
         Err("Read only".into())
     }
     fn state(&mut self) -> Result<Snapshot>;
-    fn meters(&mut self) -> Result<[u16; 30]>;
+    fn meters(&mut self) -> Result<Vec<u16>>;
 }
 impl Snapshot {
     pub fn level(&self, name: &str) -> Option<u16> {

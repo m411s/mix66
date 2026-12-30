@@ -22,5 +22,15 @@ pad, mixing and the meter display. They do not emulate analogue circuitry.
 thread. The GUI and worker exchange a single command and its resulting
 snapshot under a mutex and condition variable. The worker samples meters
 every 40 ms while idle and checks external changes every 500 ms. It retries
-lost connections after two seconds. Meter order is four analogue outputs,
-two digital outputs, 18 mixer slots and six USB capture channels.
+lost connections after two seconds. Meters follow analogue outputs, digital outputs, mixer slots and USB capture channels.
+
+## Device profiles
+
+The [profile registry](../crates/mix66-core/src/profile.rs) derives sources,
+destination ranges, stereo pairs and matrix sizes at runtime from each
+model's port counts. The counts follow the base-rate entries in the
+[Linux Scarlett driver](https://github.com/torvalds/linux/blob/master/sound/usb/mixer_scarlett2.c).
+New models start in simulation. Verify controls and meter order against
+real hardware before adding a USB ID to the hardware allowlist. A simulator
+profile cannot grant hardware access. Each model change creates a new
+backend and invalidates the previous routing draft.
