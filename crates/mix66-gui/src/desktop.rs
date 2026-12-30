@@ -48,7 +48,11 @@ impl eframe::App for Window {
         if app.compact {
             ctx.request_repaint_after(Duration::from_millis(50));
             egui::CentralPanel::default().show(ctx, |ui| {
-                ui.heading(tr("Monitor volume"));
+                crate::design::apply(ui);
+                ui.colored_label(
+                    crate::design::Section::Output.color(ui),
+                    egui::RichText::new(tr("Monitor volume")).size(18.).strong(),
+                );
                 let s = app.shared.0.lock().unwrap();
                 let s = app.shared.1.wait_while(s, |s| s.pending.is_some()).unwrap();
                 let mut edit = None;

@@ -13,7 +13,7 @@ mod settings;
 mod tray;
 use i18n::tr;
 use pages::Draft;
-const GREEN: Color32 = Color32::from_rgb(73, 220, 171);
+
 fn peak_hold(ui: &egui::Ui, raw: Option<u16>) -> u16 {
     let id = ui.next_auto_id().with("peak");
     let now = ui.input(|i| i.time);
@@ -41,13 +41,13 @@ fn meter(ui: &mut egui::Ui, raw: Option<u16>) {
             egui::vec2((step - 2.).max(1.), 14.),
         );
         let color = if n as f32 >= fill * 40. {
-            ui.visuals().faint_bg_color
+            design::tone(ui, 0x394454, 0xdce3eb)
         } else if n >= 38 {
             Color32::LIGHT_RED
         } else if n >= 32 {
             Color32::GOLD
         } else {
-            GREEN
+            design::tone(ui, 0x43dfb3, 0x009879)
         };
         ui.painter().rect_filled(bar, 1., color);
     }
@@ -61,25 +61,20 @@ fn meter(ui: &mut egui::Ui, raw: Option<u16>) {
     }
 }
 fn channel(ui: &mut egui::Ui, name: String, info: String, raw: Option<u16>) {
-    egui::Frame::group(ui.style())
-        .inner_margin(14.)
-        .show(ui, |ui| {
-            let held = raw.map(|_| peak_hold(ui, raw));
-            ui.horizontal(|ui| {
-                ui.strong(name);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.monospace(match held {
-                        None => tr("No route").into(),
-                        Some(0) => "−∞ dBFS".into(),
-                        Some(v) => format!("{:.1} dBFS", dbfs(v)),
-                    });
-                });
+    let held = raw.map(|_| peak_hold(ui, raw));
+    ui.horizontal(|ui| {
+        ui.strong(name);
+        ui.weak(info);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.monospace(match held {
+                None => tr("No route").into(),
+                Some(0) => "−∞ dBFS".into(),
+                Some(v) => format!("{:.1} dBFS", dbfs(v)),
             });
-            ui.add_space(6.);
-            meter(ui, raw);
-            ui.add_space(4.);
-            ui.weak(info);
         });
+    });
+    meter(ui, raw);
+    ui.add_space(8.);
 }
 struct App {
     tray: tray::Tray,
@@ -131,6 +126,7 @@ impl App {
         );
         let Some(m) = session.mixer.clone() else {
             egui::CentralPanel::default().show(ctx, |ui| {
+                design::apply(ui);
                 ui.heading("Mix 6i6");
                 ui.label(tr(&session.message));
                 ui.label(tr("Connecting…"));
@@ -273,133 +269,81 @@ impl App {
                 self.draft.toolbar(ui, &m, live, &mut edit);
                 egui::ScrollArea::vertical()
                     .id_salt((self.view, self.generation))
-                    .show(ui, |ui| match self.view {
-                        0 => {
-                            ui.columns(2, |cols| {
-                                for (col, heading) in
-                                    cols.iter_mut().zip(["Analogue inputs", "Monitor outputs"])
-                                {
-                                    col.heading(tr(heading));
-                                    col.add_space(10.);
-                                }
-                                for i in 0..s.profile.analogue {
-                                    let mut info =
-                                        s.mode.get(i).cloned().unwrap_or_else(|| "Line".into());
-                                    if let Some(&pad) = s.pad.get(i) {
-                                        info.push_str(if pad {
-                                            tr(" / Pad on")
-                                        } else {
-                                            tr(" / Pad off")
-                                        });
-                                    }
-                                    channel(
-                                        &mut cols[0],
-                                        format!("IN {}", i + 1),
-                                        info,
-                                        s.level(&format!("Analogue {}", i + 1)),
-                                    );
-                                    cols[0].add_space(8.);
-                                }
-                                let effective = m.effective();
-                                for i in 0..s.profile.outputs {
-                                    channel(
-                                        &mut cols[1],
-                                        format!("OUT {}   {}", i + 1, ["L", "R"][i % 2]),
-                                        format!(
-                                            "{}    /    {} dB    {}",
-                                            s.routes[i],
-                                            s.gain[i],
-                                            if effective.mute[i] { tr("MUTED") } else { "" }
-                                        ),
-                                        Some(s.meters[i]),
-                                    );
-                                    cols[1].add_space(8.);
-                                }
-                            });
-                            ui.columns(2, |cols| {
-                                for i in 0..s.profile.spdif {
-                                    channel(
-                                        &mut cols[0],
-                                        format!("DIG IN {}", i + 1),
-                                        "S/PDIF".into(),
-                                        s.level(&format!("S/PDIF {}", i + 1)),
-                                    );
-                                    let dest = s.profile.outputs + i;
-                                    channel(
-                                        &mut cols[1],
-                                        format!("DIG OUT {}", i + 1),
-                                        s.routes[dest].clone(),
-                                        Some(s.meters[dest]),
-                                    );
-                                }
-                            });
-                            ui.weak(tr("Peak hold 0.85 s"));
-                            ui.weak(tr(
-                                "Output meters show the routed signal before analogue attenuation.",
-                            ));
+                    .show(ui, |ui| {
+                        if self.view != 1 {
+                            ui.set_width((ui.available_width() - 12.).max(0.));
                         }
-                        1 => controls::mixer(
-                            ui,
-                            &m,
-                            &mut self.bus,
-                            live,
-                            &mut self.prefs.monitor_link,
-                            &mut edit,
-                        ),
-                        2 => {
-                            controls::outputs(
-                                ui,
-                                &m,
-                                live,
-                                &mut self.prefs.monitor_link,
-                                s.profile.outputs,
-                                &mut edit,
-                            );
-                            self.draft
-                                .routes(ui, &m, live, 0..s.profile.mix_range().start);
-                        }
-                        3 => self.draft.routes(ui, &m, live, 0..s.profile.meters()),
-                        4 => pages::inputs(ui, &m, &mut self.bus, live, &mut edit),
-                        5 | 6 => {
-                            self.draft.matrix(
+                        match self.view {
+                            0 => pages::levels(ui, &m),
+                            1 => controls::mixer(
                                 ui,
                                 &m,
                                 &mut self.bus,
                                 live,
-                                self.view == 5,
+                                &mut self.prefs.monitor_link,
                                 &mut edit,
-                            );
-                            if self.view == 5 {
-                                ui.add_space(14.);
+                            ),
+                            2 => {
                                 controls::outputs(
                                     ui,
                                     &m,
                                     live,
                                     &mut self.prefs.monitor_link,
-                                    2,
+                                    s.profile.outputs,
                                     &mut edit,
                                 );
+                                self.draft
+                                    .routes(ui, &m, live, 0..s.profile.mix_range().start);
                             }
-                        }
-                        7 => {
-                            self.prefs.show(ui, &mut self.start, self.sim);
-                            if !self.sim {
-                                settings::startup_option(
+                            3 => self.draft.routes(ui, &m, live, 0..s.profile.meters()),
+                            4 => pages::inputs(ui, &m, &mut self.bus, live, &mut edit),
+                            5 | 6 => {
+                                self.draft.matrix(
                                     ui,
-                                    self.prefs.language,
-                                    session.startup.as_mut(),
-                                    &mut self.error,
+                                    &m,
+                                    &mut self.bus,
+                                    live,
+                                    self.view == 5,
+                                    &mut edit,
+                                );
+                                if self.view == 5 {
+                                    ui.add_space(14.);
+                                    controls::outputs(
+                                        ui,
+                                        &m,
+                                        live,
+                                        &mut self.prefs.monitor_link,
+                                        2,
+                                        &mut edit,
+                                    );
+                                }
+                            }
+                            7 => {
+                                self.prefs.show(ui, &mut self.start, self.sim);
+                                if !self.sim {
+                                    design::panel(
+                                        ui,
+                                        design::Section::Output,
+                                        tr("Device control"),
+                                        |ui| {
+                                            settings::startup_option(
+                                                ui,
+                                                self.prefs.language,
+                                                session.startup.as_mut(),
+                                                &mut self.error,
+                                            )
+                                        },
+                                    );
+                                }
+                            }
+                            _ => {
+                                self.draft.routes(
+                                    ui,
+                                    &m,
+                                    live,
+                                    s.profile.mix_range().end..s.profile.meters(),
                                 );
                             }
-                        }
-                        _ => {
-                            ui.weak(tr("Signal to computer · PipeWire stays unchanged"));
-                            self.draft.routes(
-                                ui,
-                                &m,
-                                live,
-                                s.profile.mix_range().end..s.profile.meters(),
-                            );
                         }
                     });
             });

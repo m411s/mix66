@@ -152,3 +152,45 @@ fn tick(ui: &Ui, x: f32, y: f32, major: bool, color: Color, db: i32) {
         );
     }
 }
+
+#[derive(Clone, Copy)]
+pub enum Section {
+    Input,
+    Output,
+    Digital,
+    Usb,
+}
+impl Section {
+    pub fn color(self, ui: &Ui) -> Color {
+        match self {
+            Self::Input => teal(ui),
+            Self::Output => tone(ui, 0xff8b98, 0xb6344b),
+            Self::Digital => tone(ui, 0x8acbff, 0x245788),
+            Self::Usb => tone(ui, 0xb7a5ff, 0x6444b0),
+        }
+    }
+}
+
+pub fn panel(ui: &mut Ui, section: Section, title: &str, body: impl FnOnce(&mut Ui)) {
+    let accent = section.color(ui);
+    let width = ui.available_width();
+    let frame = egui::Frame::group(ui.style())
+        .fill(surface(ui))
+        .inner_margin(15.)
+        .corner_radius(12.);
+    frame.show(ui, |ui| {
+        ui.set_width((width - 32.).max(0.));
+        ui.horizontal_wrapped(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(4., 18.), egui::Sense::hover());
+            ui.painter().rect_filled(r, 2., accent);
+            ui.label(RichText::new(title).size(17.).strong().color(accent));
+        });
+        ui.add_space(6.);
+        body(ui);
+    });
+    ui.add_space(7.);
+}
+
+pub fn caption(ui: &mut Ui, text: &str) {
+    ui.label(RichText::new(text).size(12.).color(quiet(ui)));
+}

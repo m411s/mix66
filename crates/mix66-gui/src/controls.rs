@@ -72,45 +72,68 @@ pub fn outputs(
     count: usize,
     edit: &mut Option<Edit>,
 ) {
-    ui.horizontal_wrapped(|ui| {
-        ui.heading(tr(if count == 2 {
-            "Monitor outputs"
-        } else {
-            "Outputs"
-        }));
-        monitor_toggle(ui, linked);
+    let s = &m.state;
+    let effective = m.effective();
+    design::panel(ui, design::Section::Output, tr("Monitor outputs"), |ui| {
+        ui.horizontal_wrapped(|ui| {
+            monitor_toggle(ui, linked);
+            ui.add_enabled_ui(live, |ui| volume(ui, m, edit));
+        });
     });
-    ui.add_enabled_ui(live, |ui| {
-        let s = &m.state;
-        volume(ui, m, edit);
-        ui.add_space(10.);
-        for i in 0..count {
-            ui.push_id(i, |ui| {
-                egui::Frame::group(ui.style()).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.strong(format!("OUT {}   {}", i + 1, s.routes[i]));
-                        let mut gain = s.gain[i];
-                        if ui
-                            .add(egui::Slider::new(&mut gain, -127..=0).suffix(" dB"))
-                            .changed()
-                        {
-                            *edit = Some(m.output_fader(i, gain, *linked));
-                        }
-                        if let Some(f) = listen(ui, s.mute[i], m.outputs[i] == Listen::Solo) {
-                            *edit = Some(Edit::OutputListen(i, f));
-                        }
-                        if m.effective().mute[i] {
-                            ui.weak(tr("Muted"));
-                        }
-                    });
-                    meter(ui, Some(s.meters[i]));
+    for first in (0..count).step_by(2) {
+        ui.columns(2, |cols| {
+            for (side, col) in cols.iter_mut().enumerate() {
+                let i = first + side;
+                col.push_id(i, |ui| {
+                    design::panel(
+                        ui,
+                        design::Section::Output,
+                        &format!(
+                            "OUT {}   {}    ·    {}",
+                            i + 1,
+                            ["L", "R"][side],
+                            s.routes[i]
+                        ),
+                        |ui| {
+                            ui.add_enabled_ui(live, |ui| {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().slider_width =
+                                        (ui.available_width() - 218.).clamp(100., 360.);
+                                    let mut gain = s.gain[i];
+                                    if ui
+                                        .add(egui::Slider::new(&mut gain, -127..=0).suffix(" dB"))
+                                        .changed()
+                                    {
+                                        *edit = Some(m.output_fader(i, gain, *linked));
+                                    }
+                                    if let Some(f) =
+                                        listen(ui, s.mute[i], m.outputs[i] == Listen::Solo)
+                                    {
+                                        *edit = Some(Edit::OutputListen(i, f));
+                                    }
+                                });
+                            });
+                            if count > 2 {
+                                meter(ui, Some(s.meters[i]));
+                            }
+                            if effective.mute[i] {
+                                ui.colored_label(design::Section::Output.color(ui), tr("Muted"));
+                            }
+                        },
+                    );
                 });
-            });
-        }
-    });
-    ui.weak(tr(
-        "Monitor solo affects the other side of its output pair only. Meters are pre-attenuation.",
-    ));
+            }
+        });
+    }
+    if count > 2 {
+        design::caption(
+            ui,
+            tr(
+                "Monitor solo affects the other side of its output pair only. Meters are pre-attenuation.",
+            ),
+        );
+        ui.add_space(8.);
+    }
 }
 
 pub fn preamp(ui: &mut egui::Ui, m: &Mixer, name: &str, edit: &mut Option<Edit>) {
@@ -611,7 +634,7 @@ mod tests {
             let mut draft = crate::pages::Draft::default();
             let ctx = egui::Context::default();
             for live in [false, true] {
-                for view in 0..7 {
+                for view in 0..8 {
                     let mut linked = live;
                     let mut edit = None;
                     let screen = egui::vec2(if live { 840. } else { 1110. }, 810.);
@@ -649,6 +672,7 @@ mod tests {
                                 5 => {
                                     crate::settings::Settings::default().show(ui, &mut false, true)
                                 }
+                                6 => crate::pages::levels(ui, &model),
                                 _ => draft.routes(ui, &model, live, 0..profile.meters()),
                             }
                         });

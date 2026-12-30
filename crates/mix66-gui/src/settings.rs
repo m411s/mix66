@@ -1,3 +1,4 @@
+use crate::design::{self, Section};
 use crate::egui;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -120,60 +121,95 @@ impl Settings {
     }
     pub fn show(&mut self, ui: &mut egui::Ui, start: &mut bool, sim: bool) {
         let l = self.language;
+        ui.spacing_mut().interact_size.y = 30.;
         ui.heading(l.text("Settings", "Einstellungen"));
-        ui.add_space(14.);
-        egui::Grid::new("prefs").spacing([22., 16.]).show(ui, |ui| {
-            ui.label(l.text("Language", "Sprache"));
-            ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.language, Lang::De, "Deutsch");
-                ui.selectable_value(&mut self.language, Lang::En, "English");
-            });
-            ui.end_row();
-            ui.label(l.text("Appearance", "Darstellung"));
-            ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.theme, Theme::System, "System");
-                ui.selectable_value(&mut self.theme, Theme::Light, l.text("Light", "Hell"));
-                ui.selectable_value(&mut self.theme, Theme::Dark, l.text("Dark", "Dunkel"));
-            });
-            ui.end_row();
-            ui.label(l.text("Tray icon", "Tray-Symbol"));
-            ui.horizontal(|ui| {
-                ui.selectable_value(
-                    &mut self.icon,
-                    Icon::Red,
-                    l.text("Mixer · Red", "Mixer · Rot"),
+        ui.add_space(9.);
+        design::panel(
+            ui,
+            Section::Input,
+            l.text("Interface", "Oberfläche"),
+            |ui| {
+                choice(
+                    ui,
+                    l.text("Language", "Sprache"),
+                    &mut self.language,
+                    &[(Lang::De, "Deutsch"), (Lang::En, "English")],
                 );
-                ui.selectable_value(
-                    &mut self.icon,
-                    Icon::White,
-                    l.text("Mixer · White", "Mixer · Weiss"),
+                ui.separator();
+                choice(
+                    ui,
+                    l.text("Appearance", "Darstellung"),
+                    &mut self.theme,
+                    &[
+                        (Theme::System, "System"),
+                        (Theme::Dark, l.text("Dark", "Dunkel")),
+                        (Theme::Light, l.text("Light", "Hell")),
+                    ],
                 );
-                ui.selectable_value(
+            },
+        );
+        design::panel(
+            ui,
+            Section::Usb,
+            l.text("System tray", "Infobereich"),
+            |ui| {
+                choice(
+                    ui,
+                    l.text("Tray icon", "Tray-Symbol"),
                     &mut self.icon,
-                    Icon::Speaker,
-                    l.text("Speaker", "Lautsprecher"),
+                    &[
+                        (Icon::Red, l.text("Mixer · Red", "Mixer · Rot")),
+                        (Icon::White, l.text("Mixer · White", "Mixer · Weiss")),
+                        (Icon::Speaker, l.text("Speaker", "Lautsprecher")),
+                    ],
                 );
-            });
-            ui.end_row();
-            ui.label("Autostart");
+                ui.add_space(5.);
+                design::caption(
+                    ui,
+                    l.text(
+                        "Scroll ±1 dB · Middle-click toggles monitor mute",
+                        "Mausrad ±1 dB · Mittelklick schaltet die Monitore stumm oder wieder ein",
+                    ),
+                );
+            },
+        );
+        design::panel(ui, Section::Digital, "Autostart", |ui| {
             ui.add_enabled(
                 !sim,
                 egui::Checkbox::new(start, l.text("Start at login", "Bei Anmeldung starten")),
             );
-            ui.end_row();
+            if sim {
+                design::caption(
+                    ui,
+                    l.text(
+                        "Autostart is available in hardware mode.",
+                        "Autostart ist im Gerätemodus verfügbar.",
+                    ),
+                );
+            }
         });
-        ui.add_space(16.);
-        ui.weak(l.text(
-            "Scroll ±1 dB · Middle-click toggles monitor mute",
-            "Mausrad ±1 dB · Mittelklick schaltet die Monitore stumm oder wieder ein",
-        ));
-        if sim {
-            ui.weak(l.text(
-                "Autostart is available in hardware mode.",
-                "Autostart ist im Gerätemodus verfügbar.",
-            ));
-        }
     }
+}
+
+fn choice<T: PartialEq + Copy>(
+    ui: &mut egui::Ui,
+    title: &str,
+    value: &mut T,
+    options: &[(T, &str)],
+) {
+    ui.horizontal_wrapped(|ui| {
+        ui.allocate_ui(egui::vec2(140., 30.), |ui| {
+            ui.strong(title);
+        });
+        for &(v, label) in options {
+            if ui
+                .add_sized([110., 30.], egui::Button::selectable(*value == v, label))
+                .clicked()
+            {
+                *value = v;
+            }
+        }
+    });
 }
 #[test]
 fn settings_and_desktop_entry() {
@@ -221,7 +257,6 @@ pub fn startup_option(
     control: Option<&mut StartupControl>,
     error: &mut String,
 ) {
-    ui.separator();
     let Some(control) = control else {
         ui.weak(lang.text(
             "Connect an identifiable Scarlett to configure startup control.",

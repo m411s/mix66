@@ -19,6 +19,7 @@ pub fn tr(s: &str) -> &str {
         }
         "Outputs" => "Ausgänge",
         "Inputs" => "Eingänge",
+        "Device control" => "Gerätesteuerung",
         "Settings" => "Einstellungen",
         "USB recording" => "USB-Aufnahme",
         "No route" => "Keine Quelle",
@@ -41,6 +42,8 @@ pub fn tr(s: &str) -> &str {
         "Reload hardware" => "Gerät neu laden",
         "Mute / solo active" => "Mute / Solo aktiv",
         "Clear mix isolation" => "Mute und Solo aufheben",
+        "Analogue outputs" => "Analoge Ausgänge",
+        "Mixer inputs" => "Mixer-Eingänge",
         "Analogue inputs" => "Analoge Eingänge",
         "Monitor outputs" => "Monitorausgänge",
         " / Pad on" => " / Pad ein",
