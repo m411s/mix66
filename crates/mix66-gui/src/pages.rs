@@ -245,28 +245,35 @@ pub fn buses(ui: &mut egui::Ui, m: &Mixer, bus: &mut usize) {
     });
 }
 pub fn pairs(ui: &mut egui::Ui, m: &Mixer, b: usize, edit: &mut Option<Edit>) {
-    ui.horizontal_wrapped(|ui| {
-        for p in 0..m.state.profile.analogue / 2 {
-            ui.group(|ui| {
-                ui.horizontal(|ui| {
-                    ui.strong(format!("IN {} + {}", 2 * p + 1, 2 * p + 2));
-                    for (linked, name) in [(false, "2 × Mono"), (true, "Stereo")] {
-                        let ready = m.pair(p).is_some();
-                        if ui
-                            .add_enabled(
-                                ready,
-                                egui::Button::selectable(ready && m.links[b][p] == linked, name),
-                            )
-                            .clicked()
-                            && m.links[b][p] != linked
-                        {
-                            *edit = Some(Edit::Pair(b, p, linked))
+    let count = m.state.profile.analogue / 2;
+    let per_row = ((ui.available_width() / 215.) as usize).max(1);
+    for first in (0..count).step_by(per_row) {
+        ui.horizontal(|ui| {
+            for p in first..count.min(first + per_row) {
+                ui.group(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.strong(format!("IN {} + {}", 2 * p + 1, 2 * p + 2));
+                        for (linked, name) in [(false, "2 × Mono"), (true, "Stereo")] {
+                            let ready = m.pair(p).is_some();
+                            if ui
+                                .add_enabled(
+                                    ready,
+                                    egui::Button::selectable(
+                                        ready && m.links[b][p] == linked,
+                                        name,
+                                    ),
+                                )
+                                .clicked()
+                                && m.links[b][p] != linked
+                            {
+                                *edit = Some(Edit::Pair(b, p, linked))
+                            }
                         }
-                    }
+                    });
                 });
-            });
-        }
-    });
+            }
+        });
+    }
 }
 pub fn inputs(ui: &mut egui::Ui, m: &Mixer, bus: &mut usize, live: bool, edit: &mut Option<Edit>) {
     buses(ui, m, bus);

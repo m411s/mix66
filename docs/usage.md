@@ -31,6 +31,13 @@ not all device-specific features such as Air, phantom power or sample-rate chang
 
 ## Mixer
 
+The two monitor strips stay on the right. When inputs overflow, scroll
+horizontally or use the arrow buttons below the input bank. Teal marks
+analogue inputs, violet marks USB playback and coral marks monitors.
+The scale beside each fader shows gain in dB. The segmented meter and
+the separate dBFS readout show signal level. The horizontal marker
+holds the recent peak.
+
 Choose a mix pair. A strip corresponds to one mixer slot or a
 linked pair. Use **Routing** to assign an input that has no strip. The
 meters show source levels before the fader. Faders adjust the selected mix

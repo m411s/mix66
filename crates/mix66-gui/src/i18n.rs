@@ -9,6 +9,7 @@ pub fn tr(s: &str) -> &str {
         return s;
     }
     match s {
+        "PLAYBACK" => "WIEDERGABE",
         "Group USB / S/PDIF" => "USB / S/PDIF gruppieren",
         "Reload" => "Neu laden",
         "Levels" => "Pegel",
@@ -62,9 +63,6 @@ pub fn tr(s: &str) -> &str {
         "Stereo pairs" => "Stereopaare",
         "Link at lower gain. Unlink to centre." => {
             "Stereo übernimmt den tieferen Pegel. Mono setzt beide Kanäle in die Mitte."
-        }
-        "Scroll horizontally for more channels and monitor outputs →" => {
-            "Für weitere Kanäle und Monitore horizontal scrollen →"
         }
         "Assign mixer sources in Routing." => "Quellen im Routing zuweisen.",
         "Line / Inst and Pad affect every mix. Pairing and listening controls apply to the selected mix." => {

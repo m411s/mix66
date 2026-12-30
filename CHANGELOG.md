@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Light and dark mixer redesign with pinned monitors, calibrated fader scales, segmented peak meters and input navigation.
+
 - Link OUT 1/2 faders across Mixer, Monitors and Outputs. Align channel labels, navigation, input selectors and faders with the Python mixer.
 
 - Optional per-device live control at startup, including tray launches.

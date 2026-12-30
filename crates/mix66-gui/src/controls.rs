@@ -1,3 +1,4 @@
+use crate::design;
 use crate::i18n::tr;
 use crate::{Color32, egui, meter};
 use mix66_core::{Edit, Listen, Mixer, bus_name, dbfs};
@@ -5,8 +6,11 @@ use mix66_core::{Edit, Listen, Mixer, bus_name, dbfs};
 fn listen(ui: &mut egui::Ui, muted: bool, solo: bool) -> Option<Listen> {
     let mut selected = None;
     ui.horizontal(|ui| {
+        if ui.available_width() < 230. {
+            ui.add_space(((ui.available_width() - 120.) / 2.).max(0.));
+        }
         for (text, on, color, flag) in [
-            ("M", muted, Color32::from_rgb(42, 122, 218), Listen::Mute),
+            ("M", muted, Color32::from_rgb(193, 50, 78), Listen::Mute),
             ("S", solo, Color32::GOLD, Listen::Solo),
         ] {
             let mut button = egui::Button::new(egui::RichText::new(text).strong().color(
@@ -22,7 +26,7 @@ fn listen(ui: &mut egui::Ui, muted: bool, solo: bool) -> Option<Listen> {
                 button = button.fill(color)
             }
             if ui
-                .add_sized([48., 27.], button)
+                .add_sized([56., 29.], button)
                 .on_hover_text(format!("{flag:?}"))
                 .clicked()
             {
@@ -37,7 +41,10 @@ pub fn volume(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>) {
     let s = &m.state;
     let mut v = s.gain[0].max(s.gain[1]);
     ui.horizontal_wrapped(|ui| {
-        ui.strong("OUT 1 + 2");
+        let label = ui.strong("OUT 1 + 2");
+        if s.profile.shared_headphones {
+            label.on_hover_text(tr("Includes headphones 1"));
+        }
         if ui
             .add(egui::Slider::new(&mut v, -127..=0).suffix(" dB"))
             .changed()
@@ -49,9 +56,6 @@ pub fn volume(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>) {
             *edit = Some(Edit::MonitorMute);
         }
         ui.monospace(format!("L {}   R {} dB", s.gain[0], s.gain[1]));
-        if s.profile.shared_headphones {
-            ui.weak(tr("Includes headphones 1"));
-        }
     });
 }
 fn monitor_toggle(ui: &mut egui::Ui, linked: &mut bool) {
@@ -179,11 +183,18 @@ pub fn mixer(
         ui.spacing_mut().interact_size.y = 28.;
         ui.strong("MIX");
         for i in 0..m.state.profile.buses / 2 {
-            ui.selectable_value(
-                bus,
-                i,
-                format!("{} + {}", bus_name(2 * i), bus_name(2 * i + 1)),
-            );
+            if ui
+                .add_sized(
+                    [55., 28.],
+                    egui::Button::selectable(
+                        *bus == i,
+                        format!("{} + {}", bus_name(2 * i), bus_name(2 * i + 1)),
+                    ),
+                )
+                .clicked()
+            {
+                *bus = i;
+            }
         }
         ui.separator();
         ui.weak(format!(
@@ -222,8 +233,24 @@ pub fn mixer(
     });
     ui.add_space(7.);
     ui.add_enabled_ui(live, |ui| {
-        crate::pages::pairs(ui, m, *bus, edit);
-        volume(ui, m, edit);
+        if ui.available_width() >= 1000. && m.state.profile.analogue == 4 {
+            ui.horizontal(|ui| {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(450., 36.),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| crate::pages::pairs(ui, m, *bus, edit),
+                );
+                ui.separator();
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width() - 2., 36.),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| volume(ui, m, edit),
+                );
+            });
+        } else {
+            crate::pages::pairs(ui, m, *bus, edit);
+            volume(ui, m, edit);
+        }
     });
     ui.add_space(8.);
     let b = *bus;
@@ -237,63 +264,110 @@ pub fn mixer(
             .iter()
             .position(|x| x == &s.routes[s.slot(i)])
     });
-    let strips = order
-        .iter()
-        .filter(|&&i| m.partner(b, i).is_none_or(|(left, _)| left == i))
-        .count();
-    if strips as f32 * 180. + 300. > ui.available_width() {
-        ui.label(tr(
-            "Scroll horizontally for more channels and monitor outputs →",
-        ));
-    }
-    if order.is_empty() {
-        ui.label(tr("Assign mixer sources in Routing."));
-    }
-    egui::ScrollArea::horizontal()
-        .id_salt((s.profile.id, b))
-        .show(ui, |ui| {
-            ui.horizontal_top(|ui| {
-                for i in order {
-                    let pair = m.partner(b, i);
-                    if pair.is_some_and(|(a, _)| a != i) {
-                        continue;
-                    }
-                    input_strip(ui, m, b, i, live, edit);
-                }
-                for i in 0..2 {
-                    output_strip(ui, m, i, live, *linked, edit);
-                }
-            });
+    order.retain(|&i| m.partner(b, i).is_none_or(|(left, _)| left == i));
+    // Reserve both monitor strips before sizing the scrollable input bank.
+    let available = (ui.available_width() - 326.).max(180.);
+    let capacity = (((available + 8.) / 178.).floor() as usize).max(1);
+    let visible = order.len().clamp(1, capacity);
+    let width = ((available + 8.) / visible as f32 - 30.).min(230.);
+    let total = order.len();
+    let position = ui.id().with(("input-bank", s.profile.id, b));
+    let mut target = None;
+    if total > visible {
+        let max = (total - visible) as f32 * (width + 30.);
+        let pos = ui
+            .data(|d| d.get_temp::<f32>(position))
+            .unwrap_or(0.)
+            .min(max);
+        let first = ((pos / (width + 30.)).round() as usize).min(total - visible);
+        ui.horizontal(|ui| {
+            let mut next = first;
+            if ui.add_enabled(pos > 0.5, egui::Button::new("<")).clicked() {
+                next = first.saturating_sub(1);
+            }
+            ui.label(format!(
+                "{}   {}–{} / {}",
+                tr("Channels"),
+                first + 1,
+                first + visible,
+                total
+            ));
+            if ui
+                .add_enabled(pos < max - 0.5, egui::Button::new(">"))
+                .clicked()
+            {
+                next = first + 1;
+            }
+            if first != next {
+                target = Some((next as f32 * (width + 30.)).min(max));
+            }
         });
-    ui.add_space(7.);
-    ui.weak(tr("Line / Inst and Pad affect every mix. Pairing and listening controls apply to the selected mix."));
+    }
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(
+            egui::vec2(available, 0.),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                ui.set_width(available);
+                if order.is_empty() {
+                    ui.label(tr("Assign mixer sources in Routing."));
+                }
+                let mut area = egui::ScrollArea::horizontal()
+                    .auto_shrink([false, true])
+                    .id_salt((s.profile.id, b));
+                if let Some(x) = target {
+                    area = area.horizontal_scroll_offset(x);
+                }
+                let bank = area.show(ui, |ui| {
+                    ui.horizontal_top(|ui| {
+                        for i in order {
+                            input_strip(ui, m, b, i, live, width, edit);
+                        }
+                    });
+                });
+                ui.data_mut(|d| d.insert_temp(position, bank.state.offset.x));
+            },
+        );
+        ui.add_space(2.);
+        for i in 0..2 {
+            output_strip(ui, m, i, live, *linked, edit);
+        }
+    });
+    if total <= visible {
+        ui.add_space(3.);
+        ui.weak(tr("Line / Inst and Pad affect every mix. Pairing and listening controls apply to the selected mix."));
+    }
 }
 
 fn vertical_meter(ui: &mut egui::Ui, raw: u16) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(14., 210.), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(13., design::HEIGHT), egui::Sense::hover());
     let peak = crate::peak_hold(ui, Some(raw));
     let p = ui.painter();
-    p.rect_filled(rect, 2., Color32::from_gray(40));
-    let mut bar = rect;
-    bar.min.y = bar.max.y - rect.height() * ((dbfs(raw) + 60.) / 60.).clamp(0., 1.);
-    p.rect_filled(
-        bar,
-        2.,
-        if raw >= 2900 {
-            Color32::LIGHT_RED
-        } else if raw > 1000 {
-            Color32::GOLD
+    let level = dbfs(raw);
+    let step = rect.height() / 60.;
+    for i in 0..60 {
+        let y = rect.bottom() - step * (i + 1) as f32;
+        let color = if level <= (i - 60) as f32 {
+            design::tone(ui, 0x394454, 0xdce3eb)
+        } else if i >= 57 {
+            Color32::from_rgb(255, 92, 110)
+        } else if i >= 48 {
+            Color32::from_rgb(255, 194, 85)
         } else {
-            crate::GREEN
-        },
-    );
+            design::tone(ui, 0x43dfb3, 0x009879)
+        };
+        p.rect_filled(
+            egui::Rect::from_min_size(
+                egui::pos2(rect.left(), y),
+                egui::vec2(rect.width(), step - 0.8),
+            ),
+            0.5_f32,
+            color,
+        );
+    }
     if peak > 0 {
         let y = rect.bottom() - rect.height() * ((dbfs(peak) + 60.) / 60.).clamp(0., 1.);
-        p.hline(
-            rect.x_range(),
-            y,
-            egui::Stroke::new(2.0_f32, Color32::WHITE),
-        );
+        p.hline(rect.x_range(), y, (2., ui.visuals().text_color()));
     }
 }
 fn input_strip(
@@ -302,6 +376,7 @@ fn input_strip(
     b: usize,
     i: usize,
     live: bool,
+    width: f32,
     edit: &mut Option<Edit>,
 ) {
     let pair = m.partner(b, i);
@@ -316,41 +391,40 @@ fn input_strip(
     ui.push_id((b, i), |ui| {
         ui.vertical(|ui| {
             egui::Frame::group(ui.style())
-                .fill(ui.visuals().faint_bg_color)
+                .fill(design::surface(ui))
+                .corner_radius(11.)
                 .inner_margin(10.)
                 .show(ui, |ui| {
-                    ui.set_width(150.);
-                    let accent = if pair.is_some() {
-                        crate::GREEN
+                    let (color, kind) = if name.starts_with("PCM ") {
+                        (design::tone(ui, 0xb7a5ff, 0x6444b0), tr("PLAYBACK"))
+                    } else if name.starts_with("Analogue ") {
+                        (design::teal(ui), "ANALOG")
                     } else {
-                        ui.visuals().selection.bg_fill
+                        (design::tone(ui, 0x8acbff, 0x245788), "DIGITAL")
                     };
-                    let (line, _) =
-                        ui.allocate_exact_size(egui::vec2(148., 3.), egui::Sense::hover());
-                    ui.painter().rect_filled(line, 2., accent);
-                    ui.add_space(3.);
-                    ui.weak(format!(
-                        "SLOT {:02}   /   {}",
-                        i + 1,
-                        if pair.is_some() { "STEREO" } else { "MONO" }
-                    ));
-                    ui.label(
-                        egui::RichText::new(if pair.is_some() {
-                            format!(
-                                "{} + {}",
-                                display,
-                                s.routes[s.slot(right)]
-                                    .split_whitespace()
-                                    .last()
-                                    .unwrap_or("")
-                            )
-                        } else {
-                            display
-                        })
-                        .size(17.)
-                        .strong(),
+                    let title = if pair.is_some() {
+                        format!(
+                            "{} + {}",
+                            display,
+                            s.routes[s.slot(right)]
+                                .split_whitespace()
+                                .last()
+                                .unwrap_or("")
+                        )
+                    } else {
+                        display
+                    };
+                    design::strip(
+                        ui,
+                        color,
+                        &format!(
+                            "{kind}   /   {}",
+                            if pair.is_some() { "STEREO" } else { "MONO" }
+                        ),
+                        &title,
+                        width,
                     );
-                    ui.allocate_ui(egui::vec2(148., 54.), |ui| {
+                    ui.allocate_ui(egui::vec2(width, 54.), |ui| {
                         ui.set_min_height(54.);
                         ui.add_enabled_ui(live, |ui| {
                             if i == right {
@@ -375,7 +449,7 @@ fn input_strip(
                     let mut pan = m.pan[b][i];
                     let mut changed = false;
                     ui.add_enabled_ui(live, |ui| {
-                        ui.spacing_mut().slider_width = 142.;
+                        ui.spacing_mut().slider_width = width - 2.;
                         ui.horizontal(|ui| {
                             ui.label(if pair.is_some() { "Balance" } else { "Pan" });
                             let label = match pan {
@@ -400,32 +474,28 @@ fn input_strip(
                             changed = true;
                         }
                         changed |= response.changed();
-                        ui.spacing_mut().slider_width = 210.;
-                        ui.spacing_mut().interact_size.y = 25.;
-                        ui.visuals_mut().handle_shape =
-                            egui::style::HandleShape::Rect { aspect_ratio: 1.2 };
                         ui.horizontal(|ui| {
-                            changed |= ui
-                                .add(
-                                    egui::Slider::new(&mut gain, -80.0..=12.)
-                                        .step_by(0.5)
-                                        .vertical()
-                                        .show_value(false),
-                                )
-                                .changed();
+                            ui.spacing_mut().item_spacing.x = 5.;
+                            ui.add_space((width - if pair.is_some() { 122. } else { 104. }) / 2.);
+                            changed |= design::fader(ui, &mut gain, -80.0..=12., 0.5);
                             for slot in [i, right].into_iter().take(if i == right { 1 } else { 2 })
                             {
                                 let raw = s.meters[s.slot(slot)];
                                 vertical_meter(ui, raw);
                             }
-                            ui.vertical(|ui| {
-                                ui.monospace(format!("{gain:.1}"));
-                                ui.weak("dB");
-                                if ui.small_button("0 dB").clicked() {
-                                    gain = 0.;
-                                    changed = true;
-                                }
-                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space((width - 119.) / 2.);
+                            ui.label(
+                                egui::RichText::new(format!("{gain:.1} dB"))
+                                    .monospace()
+                                    .size(15.)
+                                    .strong(),
+                            );
+                            if ui.small_button("0 dB").clicked() {
+                                gain = 0.;
+                                changed = true;
+                            }
                         });
                         if changed {
                             *edit = Some(Edit::Fader(b, i, gain, pan));
@@ -440,11 +510,15 @@ fn input_strip(
                         v => format!("{:.1}", dbfs(v)),
                     };
                     if m.suppressed(b, i) {
-                        ui.colored_label(Color32::LIGHT_BLUE, tr("Muted in mix"));
+                        ui.colored_label(design::tone(ui, 0xff8b98, 0xb6344b), tr("Muted in mix"));
                     } else if i == right {
-                        ui.monospace(format!("{} dBFS", peak(i)));
+                        ui.vertical_centered(|ui| {
+                            ui.monospace(format!("{} dBFS", peak(i)));
+                        });
                     } else {
-                        ui.monospace(format!("{} / {} dBFS", peak(i), peak(right)));
+                        ui.vertical_centered(|ui| {
+                            ui.monospace(format!("{} / {} dBFS", peak(i), peak(right)));
+                        });
                     }
                 })
         });
@@ -461,24 +535,20 @@ fn output_strip(
     ui.push_id(("monitor", i), |ui| {
         ui.vertical(|ui| {
             egui::Frame::group(ui.style())
-                .fill(ui.visuals().faint_bg_color)
+                .fill(design::surface(ui))
+                .corner_radius(11.)
                 .inner_margin(10.)
                 .show(ui, |ui| {
-                    ui.set_width(123.);
-                    let (line, _) =
-                        ui.allocate_exact_size(egui::vec2(123., 3.), egui::Sense::hover());
-                    ui.painter()
-                        .rect_filled(line, 2., Color32::from_rgb(227, 84, 106));
-                    ui.add_space(3.);
-                    ui.weak(if linked {
-                        "MONITOR · STEREO"
-                    } else {
-                        "MONITOR"
-                    });
-                    ui.label(
-                        egui::RichText::new(format!("OUT {}   {}", i + 1, ["L", "R"][i]))
-                            .size(17.)
-                            .strong(),
+                    design::strip(
+                        ui,
+                        design::tone(ui, 0xff8b98, 0xb6344b),
+                        if linked {
+                            "MONITOR   /   L+R"
+                        } else {
+                            "MONITOR"
+                        },
+                        &format!("OUT {}   {}", i + 1, ["L", "R"][i]),
+                        128.,
                     );
                     ui.allocate_ui(egui::vec2(123., 54.), |ui| {
                         ui.set_min_height(54.);
@@ -494,27 +564,23 @@ fn output_strip(
                             });
                         });
                         ui.add_space(ui.spacing().interact_size.y + ui.spacing().item_spacing.y);
-                        ui.spacing_mut().slider_width = 210.;
-                        ui.spacing_mut().interact_size.y = 25.;
-                        ui.visuals_mut().handle_shape =
-                            egui::style::HandleShape::Rect { aspect_ratio: 1.2 };
+                        let mut gain = m.state.gain[i];
                         ui.horizontal(|ui| {
-                            let mut gain = m.state.gain[i];
-                            if ui
-                                .add(
-                                    egui::Slider::new(&mut gain, -127..=0)
-                                        .vertical()
-                                        .show_value(false),
-                                )
-                                .changed()
-                            {
+                            ui.spacing_mut().item_spacing.x = 5.;
+                            ui.add_space(12.);
+                            if design::fader(ui, &mut gain, -127..=0, 1.) {
                                 *edit = Some(m.output_fader(i, gain, linked));
                             }
                             vertical_meter(ui, m.state.meters[i]);
-                            ui.vertical(|ui| {
-                                ui.monospace(format!("{gain}"));
-                                ui.weak("dB");
-                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(25.);
+                            ui.label(
+                                egui::RichText::new(format!("{gain} dB"))
+                                    .monospace()
+                                    .size(15.)
+                                    .strong(),
+                            );
                         });
                         if let Some(flag) =
                             listen(ui, m.state.mute[i], m.outputs[i] == Listen::Solo)
@@ -523,9 +589,11 @@ fn output_strip(
                         }
                     });
                     if m.effective().mute[i] {
-                        ui.colored_label(Color32::LIGHT_BLUE, tr("Muted"));
+                        ui.colored_label(design::tone(ui, 0xff8b98, 0xb6344b), tr("Muted"));
                     } else {
-                        ui.monospace(format!("{:.1} dBFS", dbfs(m.state.meters[i])));
+                        ui.vertical_centered(|ui| {
+                            ui.monospace(format!("{:.1} dBFS", dbfs(m.state.meters[i])));
+                        });
                     }
                 });
         })
@@ -546,26 +614,43 @@ mod tests {
                 for view in 0..7 {
                     let mut linked = live;
                     let mut edit = None;
-                    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-                        egui::CentralPanel::default().show(ctx, |ui| match view {
-                            0 => mixer(
-                                ui,
-                                &model,
-                                &mut (profile.buses / 2 - 1),
-                                live,
-                                &mut linked,
-                                &mut edit,
-                            ),
-                            1 => outputs(ui, &model, live, &mut linked, profile.outputs, &mut edit),
-                            2 => crate::pages::inputs(ui, &model, &mut 0, live, &mut edit),
-                            3 | 4 => {
-                                draft.matrix(ui, &model, &mut 0, live, view == 3, &mut edit);
-                                if view == 3 {
-                                    outputs(ui, &model, live, &mut linked, 2, &mut edit);
+                    let screen = egui::vec2(if live { 840. } else { 1110. }, 810.);
+                    let input = egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, screen)),
+                        ..Default::default()
+                    };
+                    let _ = ctx.run(input, |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            design::apply(ui);
+                            match view {
+                                0 => mixer(
+                                    ui,
+                                    &model,
+                                    &mut (profile.buses / 2 - 1),
+                                    live,
+                                    &mut linked,
+                                    &mut edit,
+                                ),
+                                1 => outputs(
+                                    ui,
+                                    &model,
+                                    live,
+                                    &mut linked,
+                                    profile.outputs,
+                                    &mut edit,
+                                ),
+                                2 => crate::pages::inputs(ui, &model, &mut 0, live, &mut edit),
+                                3 | 4 => {
+                                    draft.matrix(ui, &model, &mut 0, live, view == 3, &mut edit);
+                                    if view == 3 {
+                                        outputs(ui, &model, live, &mut linked, 2, &mut edit);
+                                    }
                                 }
+                                5 => {
+                                    crate::settings::Settings::default().show(ui, &mut false, true)
+                                }
+                                _ => draft.routes(ui, &model, live, 0..profile.meters()),
                             }
-                            5 => crate::settings::Settings::default().show(ui, &mut false, true),
-                            _ => draft.routes(ui, &model, live, 0..profile.meters()),
                         });
                     });
                     assert_eq!(linked, live);

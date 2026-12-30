@@ -1,4 +1,5 @@
 mod controls;
+mod design;
 mod recovery;
 mod session;
 use eframe::egui::{self, Color32, RichText};
@@ -159,10 +160,20 @@ impl App {
             });
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::central_panel(&ctx.style()).inner_margin(22.))
+            .frame(
+                egui::Frame::central_panel(&ctx.style())
+                    .inner_margin(20.)
+                    .fill(if ctx.style().visuals.dark_mode {
+                        Color32::from_rgb(18, 23, 31)
+                    } else {
+                        Color32::from_rgb(240, 244, 249)
+                    }),
+            )
             .show(ctx, |ui| {
+                design::apply(ui);
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("Mix 6i6").size(28.).strong());
+                    design::brand(ui);
+                    ui.label(RichText::new("Mix 6i6").size(24.).strong());
                     ui.add_space(10.);
                     if self.sim {
                         egui::ComboBox::from_id_salt("model")
@@ -181,10 +192,16 @@ impl App {
                         ui.weak(s.profile.name);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .selectable_label(self.view == 7, tr("Settings"))
+                            .clicked()
+                        {
+                            self.view = 7;
+                        }
                         if self.sim {
-                            ui.colored_label(Color32::GOLD, "SIMULATOR");
+                            ui.colored_label(design::tone(ui, 0xffcf71, 0x885400), "SIMULATOR");
                         } else if live {
-                            ui.colored_label(GREEN, "LIVE");
+                            ui.colored_label(design::teal(ui), "LIVE");
                             if ui
                                 .add_enabled(!m.isolated(), egui::Button::new(tr("Lock")))
                                 .on_hover_text(tr(
@@ -214,8 +231,10 @@ impl App {
                         "Settings",
                         "USB recording",
                     ];
-                    for i in [1, 5, 0, 6, 2, 4, 8, 3, 7] {
-                        ui.selectable_value(&mut self.view, i, tr(tabs[i]));
+                    for i in [1, 5, 0, 6, 2, 4, 8, 3] {
+                        if design::tab(ui, tr(tabs[i]), self.view == i) {
+                            self.view = i;
+                        }
                     }
                     if ui
                         .add_enabled(!m.isolated(), egui::Button::new(tr("Reload")))
@@ -224,9 +243,8 @@ impl App {
                         session.pending = Some(Command::Reload);
                     }
                 });
-                ui.add_space(12.);
                 ui.separator();
-                ui.add_space(12.);
+                ui.add_space(5.);
                 if !session.message.is_empty() {
                     ui.horizontal_wrapped(|ui| {
                         ui.colored_label(Color32::GOLD, tr(&session.message));
