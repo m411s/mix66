@@ -1,40 +1,11 @@
 use eframe::egui::{self, Color32, RichText};
+use mix66_core::{Backend, Snapshot, connect, dbfs};
 use std::{
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
-#[cfg(target_os = "linux")]
-mod linux;
-
-#[derive(Clone, Default)]
-struct Snapshot {
-    sync: String,
-    mode: [String; 2],
-    pad: [bool; 2],
-    routes: [String; 30],
-    gain: [i32; 4],
-    mute: [bool; 4],
-    mix: [[f32; 10]; 18],
-    meters: [u16; 30],
-}
-trait Backend {
-    fn state(&mut self) -> Result<Snapshot, String>;
-    fn meters(&mut self) -> Result<[u16; 30], String>;
-}
-impl Snapshot {
-    fn level(&self, name: &str) -> Option<u16> {
-        self.routes
-            .iter()
-            .position(|s| s == name)
-            .map(|i| self.meters[i])
-    }
-}
 type Shared = Arc<Mutex<Result<Snapshot, String>>>;
-#[cfg(target_os = "linux")]
-fn connect() -> Result<impl Backend, String> {
-    linux::Scarlett::open()
-}
 fn run(shared: &Shared) -> Result<(), String> {
     let mut device = connect()?;
     let mut state = device.state()?;
@@ -72,9 +43,6 @@ fn meter(ui: &mut egui::Ui, raw: Option<u16>) {
         };
         ui.painter().rect_filled(bar, 1., color);
     }
-}
-fn dbfs(v: u16) -> f32 {
-    20. * (f32::from(v) / 4095.).log10()
 }
 fn channel(ui: &mut egui::Ui, name: String, info: String, raw: Option<u16>) {
     egui::Frame::group(ui.style())
@@ -291,22 +259,4 @@ fn main() -> eframe::Result {
             }))
         }),
     )
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn scale() {
-        assert_eq!(dbfs(4095), 0.);
-        assert_eq!(dbfs(0), f32::NEG_INFINITY);
-        assert!((dbfs(2048) + 6.02).abs() < 0.01);
-    }
-    #[test]
-    fn routing() {
-        let mut s = Snapshot::default();
-        assert_eq!(s.level("Analogue 3"), None);
-        s.routes[26] = "Analogue 3".into();
-        s.meters[26] = 23;
-        assert_eq!(s.level("Analogue 3"), Some(23));
-    }
 }

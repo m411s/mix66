@@ -1,0 +1,15 @@
+[package]
+name = "mix66-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "mix66"
+path = "src/main.rs"
+
+[dependencies]
+mix66-core.workspace = true
+eframe.workspace = true
