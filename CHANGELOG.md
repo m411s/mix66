@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Renamed the repository to `scarlett-rs` and retained existing installation and settings paths.
+
 - Made GTK 4 the default Linux frontend and retained the egui package.
 - Aligned mixer controls, channel navigation, scales and routing previews.
 - Added numeric level entry, separate utility windows, tab restoration,

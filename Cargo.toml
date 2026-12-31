@@ -7,7 +7,7 @@ default-members = ["crates/mix66-gtk"]
 version = "0.2.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/m411s/mix66"
+repository = "https://github.com/m411s/scarlett-rs"
 
 [workspace.dependencies]
 mix66-desktop = { path = "crates/mix66-desktop" }

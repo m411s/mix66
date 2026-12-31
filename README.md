@@ -1,6 +1,9 @@
-# Mix 6i6
+# scarlett-rs
 
 A Linux mixer for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust and GTK 4. An alternative egui frontend is available.
+
+GTK 4 is the primary Linux frontend. See [scarlett-py](https://github.com/m411s/scarlett-py) for the Python edition.
+The installed application, Cargo packages and configuration paths retain their existing Mix 6i6 names for compatibility.
 
 ![Mixer running with synthetic signals](docs/gtk-simulator.png)
 
