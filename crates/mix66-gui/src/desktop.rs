@@ -46,39 +46,103 @@ impl eframe::App for Window {
         }
         let old = app.prefs;
         let start = app.start;
+        let previous = app.view;
+        app.render(ctx);
+        if !app.sim
+            && previous != app.view
+            && let Some(i) = crate::TABS.iter().position(|v| *v == app.view)
+            && let Err(e) = settings::remember(i)
+        {
+            app.error = e.to_string();
+        }
+        if app.preferences {
+            ctx.show_viewport_immediate(
+                egui::ViewportId::from_hash_of("preferences"),
+                egui::ViewportBuilder::default()
+                    .with_title(tr("Settings"))
+                    .with_inner_size([620., 700.]),
+                |ctx, _| {
+                    if ctx.input(|i| i.viewport().close_requested()) {
+                        app.preferences = false;
+                        return;
+                    }
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        crate::design::apply(ui);
+                        egui::ScrollArea::both().show(ui, |ui| {
+                            let app = &mut *app;
+                            app.prefs.show(ui, &mut app.start, app.sim);
+                            let mut s = app.shared.0.lock().unwrap();
+                            if !app.sim {
+                                crate::design::panel(
+                                    ui,
+                                    crate::design::Section::Output,
+                                    tr("Device control"),
+                                    |ui| {
+                                        settings::startup_option(
+                                            ui,
+                                            app.prefs.language,
+                                            s.startup.as_mut(),
+                                            &mut app.error,
+                                        )
+                                    },
+                                );
+                            }
+                            if let Some(m) = &s.mixer {
+                                crate::design::panel(
+                                    ui,
+                                    crate::design::Section::Digital,
+                                    tr("Diagnostics"),
+                                    |ui| {
+                                        ui.monospace(mix66_core::diagnostics(&m.effective()));
+                                    },
+                                );
+                            }
+                        });
+                    });
+                },
+            );
+        }
         if app.compact {
-            ctx.request_repaint_after(Duration::from_millis(50));
-            egui::CentralPanel::default().show(ctx, |ui| {
-                crate::design::apply(ui);
-                ui.colored_label(
-                    crate::design::Section::Output.color(ui),
-                    egui::RichText::new(tr("Monitor volume")).size(18.).strong(),
-                );
-                let s = app.shared.0.lock().unwrap();
-                let s = app.shared.1.wait_while(s, |s| s.pending.is_some()).unwrap();
-                let mut edit = None;
-                if let Some(m) = &s.mixer {
-                    ui.add_enabled_ui(s.live, |ui| controls::volume(ui, m, &mut edit));
-                }
-                if !s.message.is_empty() {
-                    ui.label(tr(&s.message));
-                }
-                drop(s);
-                if let Some(e) = edit {
-                    app.submit(e);
-                }
-                if ui.button(tr("Open mixer")).clicked() {
-                    app.show(Some(ctx), 1, false);
-                }
-            });
-        } else {
-            app.render(ctx);
+            ctx.show_viewport_immediate(
+                egui::ViewportId::from_hash_of("volume"),
+                egui::ViewportBuilder::default()
+                    .with_title(tr("Monitor volume"))
+                    .with_inner_size([560., 170.]),
+                |ctx, _| {
+                    if ctx.input(|i| i.viewport().close_requested()) {
+                        app.compact = false;
+                        return;
+                    }
+                    ctx.request_repaint_after(Duration::from_millis(50));
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        crate::design::apply(ui);
+                        ui.colored_label(
+                            crate::design::Section::Output.color(ui),
+                            egui::RichText::new(tr("Monitor volume")).size(18.).strong(),
+                        );
+                        let s = app.shared.0.lock().unwrap();
+                        let s = app.shared.1.wait_while(s, |s| s.pending.is_some()).unwrap();
+                        let mut edit = None;
+                        if let Some(m) = &s.mixer {
+                            ui.add_enabled_ui(s.live, |ui| controls::volume(ui, m, &mut edit));
+                        }
+                        if !s.message.is_empty() {
+                            ui.label(tr(&s.message));
+                        }
+                        drop(s);
+                        if let Some(e) = edit {
+                            app.submit(e);
+                        }
+                    });
+                },
+            );
         }
         if old != app.prefs {
-            app.prefs.apply(ctx);
-            if let Err(e) = app.prefs.save() {
+            if let Err(e) = app.prefs.update(old) {
                 app.error = e.to_string();
+                app.prefs = old;
             }
+            app.prefs.apply(ctx);
         }
         if start != app.start {
             app.save_start();
@@ -109,6 +173,8 @@ impl App {
     fn request_close(&mut self, quit: bool) {
         if !quit {
             self.confirm = false;
+            self.compact = false;
+            self.preferences = false;
             self.hidden = true;
             return;
         }
@@ -122,18 +188,23 @@ impl App {
     }
     fn show(&mut self, ctx: Option<&egui::Context>, view: usize, compact: bool) {
         self.hidden = false;
-        self.view = view;
-        if let Some(ctx) = ctx {
-            use egui::ViewportCommand::*;
-            if self.compact != compact {
-                let (size, min) = dimensions(compact);
-                ctx.send_viewport_cmd(MinInnerSize(min.into()));
-                ctx.send_viewport_cmd(InnerSize(size.into()));
-            }
-            ctx.send_viewport_cmd(Minimized(false));
-            ctx.send_viewport_cmd(Focus);
+        if view == 7 {
+            self.preferences = true;
         }
-        self.compact = compact;
+        if compact {
+            self.compact = true;
+        }
+        if let Some(ctx) = ctx {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            let id = if compact {
+                egui::ViewportId::from_hash_of("volume")
+            } else if view == 7 {
+                egui::ViewportId::from_hash_of("preferences")
+            } else {
+                egui::ViewportId::ROOT
+            };
+            ctx.send_viewport_cmd_to(id, egui::ViewportCommand::Focus);
+        }
     }
     fn submit(&self, e: Edit) {
         let mut s = self.shared.0.lock().unwrap();
@@ -143,6 +214,14 @@ impl App {
         }
     }
     fn pump(&mut self, ctx: Option<&egui::Context>) {
+        if self.poll.elapsed() >= Duration::from_millis(500) {
+            self.poll = std::time::Instant::now();
+            if self.prefs.pull()
+                && let Some(ctx) = ctx
+            {
+                self.prefs.apply(ctx);
+            }
+        }
         let mut s = self.shared.0.lock().unwrap();
         s = self
             .shared
@@ -212,13 +291,6 @@ impl App {
         }
     }
 }
-fn dimensions(compact: bool) -> ([f32; 2], [f32; 2]) {
-    if compact {
-        ([450., 190.], [360., 160.])
-    } else {
-        ([1110., 790.], [620., 460.])
-    }
-}
 pub fn run(app: App) -> eframe::Result {
     let app = Rc::new(RefCell::new(app));
     loop {
@@ -229,7 +301,7 @@ pub fn run(app: App) -> eframe::Result {
             app.borrow_mut().pump(None);
             continue;
         }
-        let (size, min) = dimensions(app.borrow().compact);
+        let (size, min) = ([1120., 810.], [620., 460.]);
         let options = eframe::NativeOptions {
             run_and_return: true,
             viewport: egui::ViewportBuilder::default()

@@ -196,6 +196,7 @@ pub fn preamp(ui: &mut egui::Ui, m: &Mixer, name: &str, edit: &mut Option<Edit>)
 
 pub fn mixer(
     ui: &mut egui::Ui,
+    draft: &crate::pages::Draft,
     m: &Mixer,
     bus: &mut usize,
     live: bool,
@@ -305,7 +306,7 @@ pub fn mixer(
         let first = ((pos / (width + 30.)).round() as usize).min(total - visible);
         ui.horizontal(|ui| {
             let mut next = first;
-            if ui.add_enabled(pos > 0.5, egui::Button::new("<")).clicked() {
+            if ui.add_enabled(pos > 0.5, egui::Button::new("◀")).clicked() {
                 next = first.saturating_sub(1);
             }
             ui.label(format!(
@@ -316,7 +317,7 @@ pub fn mixer(
                 total
             ));
             if ui
-                .add_enabled(pos < max - 0.5, egui::Button::new(">"))
+                .add_enabled(pos < max - 0.5, egui::Button::new("▶"))
                 .clicked()
             {
                 next = first + 1;
@@ -344,7 +345,10 @@ pub fn mixer(
                 let bank = area.show(ui, |ui| {
                     ui.horizontal_top(|ui| {
                         for i in order {
-                            input_strip(ui, m, b, i, live, width, edit);
+                            let ready = std::iter::once(i)
+                                .chain(m.partner(b, i).map(|(_, r)| r))
+                                .all(|slot| !draft.routes.contains_key(&s.slot(slot)));
+                            input_strip(ui, m, b, i, live && ready, width, edit);
                         }
                     });
                 });
@@ -441,7 +445,7 @@ fn input_strip(
                         ui,
                         color,
                         &format!(
-                            "{kind}   /   {}",
+                            "{kind}  ·  {}",
                             if pair.is_some() { "STEREO" } else { "MONO" }
                         ),
                         &title,
@@ -509,12 +513,19 @@ fn input_strip(
                         });
                         ui.horizontal(|ui| {
                             ui.add_space((width - 119.) / 2.);
-                            ui.label(
-                                egui::RichText::new(format!("{gain:.1} dB"))
-                                    .monospace()
-                                    .size(15.)
-                                    .strong(),
-                            );
+                            if ui
+                                .add(
+                                    egui::DragValue::new(&mut gain)
+                                        .speed(0.5)
+                                        .range(-80.0..=12.0)
+                                        .fixed_decimals(1)
+                                        .suffix(" dB"),
+                                )
+                                .changed()
+                            {
+                                gain = (gain * 2.).round() / 2.;
+                                changed = true;
+                            }
                             if ui.small_button("0 dB").clicked() {
                                 gain = 0.;
                                 changed = true;
@@ -598,12 +609,16 @@ fn output_strip(
                         });
                         ui.horizontal(|ui| {
                             ui.add_space(25.);
-                            ui.label(
-                                egui::RichText::new(format!("{gain} dB"))
-                                    .monospace()
-                                    .size(15.)
-                                    .strong(),
-                            );
+                            if ui
+                                .add(
+                                    egui::DragValue::new(&mut gain)
+                                        .range(-127..=0)
+                                        .suffix(" dB"),
+                                )
+                                .changed()
+                            {
+                                *edit = Some(m.output_fader(i, gain, linked));
+                            }
                         });
                         if let Some(flag) =
                             listen(ui, m.state.mute[i], m.outputs[i] == Listen::Solo)
@@ -649,6 +664,7 @@ mod tests {
                             match view {
                                 0 => mixer(
                                     ui,
+                                    &draft,
                                     &model,
                                     &mut (profile.buses / 2 - 1),
                                     live,

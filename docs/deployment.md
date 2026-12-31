@@ -8,8 +8,8 @@ Run as the desktop user with permission to read the sound card.
 
 ```sh
 cargo build --release --locked
-./target/release/mix66 --probe
-./target/release/mix66
+./target/release/mix66-gtk --probe
+./target/release/mix66-gtk
 ```
 
 If detection fails, check that exactly one supported device appears in
@@ -23,7 +23,7 @@ independent of any Python launcher. Keep only one controller active.
 ## GTK 4
 
 On Ubuntu 24.04 or later, install `libgtk-4-dev` and `pkg-config`. GTK 4.12
-or later is required. Build and launch the GTK binary separately.
+or later is required. GTK 4 is the default Linux frontend.
 
 ```sh
 cargo build --locked --release -p mix66-gtk
@@ -35,7 +35,8 @@ Use `--tray` to start hidden when a tray host is available. The GTK window and
 tray can run alongside the egui frontend. Enable writes in one app at a time.
 To exercise native widgets with simulated devices on a graphical desktop run
 `cargo test --locked -p mix66-gtk native_views -- --ignored`.
-The standard egui build does not require GTK development packages.
+Build the alternative egui binary with `cargo build --locked --release -p mix66-gui`.
+Run `./target/release/mix66`. This option does not require GTK development packages.
 
 ## Releases
 
@@ -46,7 +47,7 @@ version and a matching vX.Y.Z tag for releases. Record changes in the
 
 ## Control validation
 
-Use `./target/release/mix66 --simulate` to exercise the UI with synthetic
+Use `./target/release/mix66-gtk --simulate` to exercise the UI with synthetic
 signals. Use the desktop user for hardware access. Live mode needs write
 permission on the sound card control device. No installation is required.
 

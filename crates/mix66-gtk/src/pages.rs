@@ -203,14 +203,13 @@ impl View<'_> {
                 let r = row(5);
                 let scale = slider(false, -80., 12., 0.5, v.into());
                 scale.set_sensitive(self.live && !self.routes.contains_key(&dest));
-                let db = label(&format!("{v:.1} dB"), "numeric");
-                db.set_width_chars(9);
+                let db = numeric(&scale);
                 r.append(&scale);
                 r.append(&db);
                 let tx = self.tx.clone();
                 scale.connect_value_changed(move |s| {
                     let v = gain(s.value());
-                    db.set_label(&format!("{v:.1} dB"));
+
                     let _ = tx.send(Event::Edit(Edit::Matrix(Vec::new(), vec![(i, j, v)])));
                 });
                 grid.attach(&r, 2 + side as i32, line, 1, 1);
@@ -232,9 +231,9 @@ impl View<'_> {
                 let r = row(10);
                 r.append(&tag(&format!("OUT {}   {}", i + 1, ["L", "R"][i]), 10));
                 r.append(&self.source(m, i));
-                let (level, value) = self.level(m, i, false);
+                let (level, _) = self.level(m, i, false);
                 r.append(&level);
-                r.append(&value);
+                r.append(&numeric(&level));
                 r.append(&self.listen(m, i, true));
                 card.append(&r);
             }
@@ -258,9 +257,9 @@ impl View<'_> {
                 top.append(&self.listen(m, i, true));
                 card.append(&top);
                 let controls = row(6);
-                let (s, t) = self.level(m, i, false);
+                let (s, _) = self.level(m, i, false);
                 controls.append(&s);
-                controls.append(&t);
+                controls.append(&numeric(&s));
                 card.append(&controls);
                 card.append(&self.line(Signal::Slot(i)));
                 r.append(&card);
@@ -348,6 +347,15 @@ impl View<'_> {
             ))
         }
         a.append(&r);
+        a.append(&check(
+            "Share language, theme and tray icon",
+            p.sync_display,
+            self.tx,
+            Event::Pref(Settings {
+                sync_display: !p.sync_display,
+                ..p
+            }),
+        ));
         body.append(&a);
         let a = panel(l.text("System tray", "Infobereich"), "usb");
         let r = row(6);

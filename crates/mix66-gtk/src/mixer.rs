@@ -1,4 +1,40 @@
 use super::*;
+// Measure both groups against the viewport, independent of the current layout.
+fn adaptive(left: &gtk::Box, right: &gtk::Box) -> gtk::Box {
+    let group = row(8);
+    group.append(left);
+    group.append(right);
+    group.connect_map(|g| {
+        if let Some(sc) = g
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+        {
+            let a = sc.hadjustment();
+            let weak = g.downgrade();
+            let adapt = move |a: &gtk::Adjustment| {
+                if let Some(g) = weak.upgrade() {
+                    let min = g.first_child().unwrap().measure(Horizontal, -1).0
+                        + g.last_child().unwrap().measure(Horizontal, -1).0
+                        + 8;
+                    g.set_orientation(if a.page_size() < f64::from(min) {
+                        Vertical
+                    } else {
+                        Horizontal
+                    });
+                }
+            };
+            adapt(&a);
+            let id = a.connect_changed(adapt);
+            let id = std::cell::RefCell::new(Some(id));
+            g.connect_unmap(move |_| {
+                if let Some(id) = id.take() {
+                    a.disconnect(id)
+                }
+            });
+        }
+    });
+    group
+}
 impl View<'_> {
     pub fn buses(&self, m: &Mixer) -> gtk::Box {
         let r = row(4);
@@ -117,6 +153,7 @@ impl View<'_> {
         r.append(&label("OUT 1 + 2", "tag"));
         let (s, t) = self.level(m, usize::MAX, false);
         r.append(&s);
+        r.append(&numeric(&s));
         let button = btn("Mute monitors", self.tx, Event::Edit(Edit::MonitorMute));
         if m.effective().mute[..2] == [true, true] {
             button.add_css_class("muted")
@@ -189,7 +226,7 @@ impl View<'_> {
         r.set_sensitive(self.live);
         r
     }
-    fn strip(&mut self, m: &Mixer, i: usize, out: bool) -> gtk::Box {
+    fn strip(&mut self, m: &Mixer, i: usize, out: bool, headers: &gtk::SizeGroup) -> gtk::Box {
         let s = &m.state;
         let b = self.bus;
         let right = if out {
@@ -231,30 +268,42 @@ impl View<'_> {
         };
         let card = column(5);
         card.add_css_class("strip");
+        if !out
+            && std::iter::once(i)
+                .chain(right)
+                .any(|slot| self.routes.contains_key(&s.slot(slot)))
+        {
+            card.set_sensitive(false);
+            card.set_tooltip_text(Some(tr("Apply or discard source changes first.")));
+        }
         card.add_css_class(accent);
         card.set_hexpand(!out);
-        card.append(&label(tr(kind), "category"));
+        let title = if out {
+            tr(kind).to_owned()
+        } else {
+            format!(
+                "{}  ·  {}",
+                tr(kind),
+                if right.is_some() { "STEREO" } else { "MONO" }
+            )
+        };
+        card.append(&label(&title, "category"));
         card.append(&label(&name, "channel"));
-        let hardware = row(4);
+        let hardware = column(4);
         hardware.set_halign(gtk::Align::Center);
         hardware.set_height_request(35);
         if prefix == "IN" {
             for line in number - 1..number + usize::from(right.is_some()) {
                 if line < s.mode.len().max(s.pad.len()) {
+                    let line_controls = self.preamp(m, line);
                     if right.is_some() {
-                        let pop = gtk::Popover::new();
-                        pop.set_child(Some(&self.preamp(m, line)));
-                        let menu = gtk::MenuButton::builder()
-                            .label(format!("IN {}", line + 1))
-                            .popover(&pop)
-                            .build();
-                        hardware.append(&menu)
-                    } else {
-                        hardware.append(&self.preamp(m, line))
+                        line_controls.prepend(&label(&format!("{}", line + 1), "tag"));
                     }
+                    hardware.append(&line_controls);
                 }
             }
         }
+        headers.add_widget(&hardware);
         card.append(&hardware);
         let pan_box = column(0);
         pan_box.set_height_request(62);
@@ -267,8 +316,8 @@ impl View<'_> {
         readout.set_height_request(32);
         readout.set_halign(gtk::Align::Center);
         let level = if out {
-            let (level, text) = self.level(m, i, true);
-            readout.append(&text);
+            let (level, _) = self.level(m, i, true);
+            readout.append(&numeric(&level));
             pan_box.set_valign(gtk::Align::Center);
             pan_box.append(&label(
                 &format!("{}   ·   {}", if i == 0 { "L" } else { "R" }, s.routes[i]),
@@ -321,7 +370,7 @@ impl View<'_> {
             info.append(&centre);
             pan_box.append(&info);
             pan_box.append(&pan);
-            let value = label(&format!("{initial_gain:.1} dB"), "numeric");
+            let value = numeric(&level);
             let zero = gtk::Button::with_label("0 dB");
             zero.add_css_class("flat");
             let l = level.clone();
@@ -331,7 +380,6 @@ impl View<'_> {
             let tx = self.tx.clone();
             let p = pan.clone();
             level.connect_value_changed(move |s| {
-                value.set_label(&format!("{:.1} dB", gain(s.value())));
                 let _ = tx.send(Event::Edit(Edit::Fader(
                     b,
                     i,
@@ -366,13 +414,18 @@ impl View<'_> {
             );
             c.set_font_size(10.);
             let (lo, hi) = if out { (-127, 0) } else { (-80, 12) };
-            for db in [-120, -100, -80, -60, -48, -36, -24, -12, 0, 12] {
-                if db > hi {
+            for db in [-120, -100, -80, -60, -48, -36, -24, -18, -12, -6, 0, 6, 12] {
+                if db > hi || db < lo {
                     continue;
                 }
                 let y = 17. + (h - 34) as f64 * (hi - db) as f64 / (hi - lo) as f64;
-                c.move_to(0., y + 3.);
-                let _ = c.show_text(&format!("– {db}"));
+                let major = db % 12 == 0 || db <= -80;
+                c.rectangle(0., y, if major { 7. } else { 4. }, 1.);
+                let _ = c.fill();
+                if major {
+                    c.move_to(10., y + 3.);
+                    let _ = c.show_text(&db.to_string());
+                }
             }
         });
         middle.append(&ruler);
@@ -390,7 +443,7 @@ impl View<'_> {
     }
     pub fn mixer(&mut self, root: &gtk::Box, m: &Mixer) {
         let s = &m.state;
-        let top = self.buses(m);
+        let top = row(6);
         top.append(&spacer());
         top.append(&label(
             &format!("OUT 1 / 2    ·    {} / {}", s.routes[0], s.routes[1]),
@@ -398,17 +451,18 @@ impl View<'_> {
         ));
         top.append(&self.link());
         top.append(&self.channels(m));
-        root.append(&top);
-        let controls = row(15);
-        controls.append(&self.pairs(m, self.bus));
+        root.append(&adaptive(&self.buses(m), &top));
+        let controls = self.pairs(m, self.bus);
         if s.profile.analogue > 4 {
             root.append(&controls);
             root.append(&self.master(m))
         } else {
-            controls.append(&self.master(m));
-            root.append(&controls)
+            root.append(&adaptive(&controls, &self.master(m)))
         }
+        let headers = gtk::SizeGroup::new(gtk::SizeGroupMode::Vertical);
         let inputs = row(9);
+        inputs.set_homogeneous(true);
+        let mut count = 0;
         for src in &s.profile.sources {
             if src == "Off" {
                 continue;
@@ -417,7 +471,8 @@ impl View<'_> {
                 if &s.routes[s.slot(i)] == src
                     && m.partner(self.bus, i).is_none_or(|(left, _)| left == i)
                 {
-                    inputs.append(&self.strip(m, i, false))
+                    count += 1;
+                    inputs.append(&self.strip(m, i, false, &headers))
                 }
             }
         }
@@ -433,25 +488,43 @@ impl View<'_> {
         let console = row(10);
         console.append(&scroll);
         for i in 0..2 {
-            console.append(&self.strip(m, i, true))
+            console.append(&self.strip(m, i, true, &headers))
         }
         let nav = row(4);
         let adj = scroll.hadjustment();
         self.widgets.bank = Some(adj.clone());
-        for (text, d) in [("◀", -1.), ("▶", 1.)] {
-            let arrow = gtk::Button::with_label(text);
+        let position = label("", "sub");
+        let step = move |a: &gtk::Adjustment| ((a.upper() + 9.) / f64::from(count.max(1))).max(1.);
+        let arrows = ["◀", "▶"].map(gtk::Button::with_label);
+        for (arrow, d) in arrows.iter().zip([-1., 1.]) {
             let a = adj.clone();
-            arrow.connect_clicked(move |_| a.set_value(a.value() + d * 170.));
-            nav.append(&arrow)
+            arrow.connect_clicked(move |_| a.set_value(a.value() + d * step(&a)));
+            nav.append(arrow);
+            if d < 0. {
+                nav.append(&position)
+            }
         }
         nav.append(&label(tr("Peak hold 0.85 s"), "sub"));
         nav.set_visible(false);
         let n = nav.downgrade();
-        adj.connect_changed(move |a| {
+        let arrows = arrows.map(|a| a.downgrade());
+        let update = move |a: &gtk::Adjustment| {
             if let Some(n) = n.upgrade() {
-                n.set_visible(a.upper() > a.page_size() + 1.)
+                n.set_visible(a.upper() > a.page_size() + 1.);
+                let first = 1 + (a.value() / step(a)).round() as i32;
+                let last =
+                    (first + ((a.page_size() / step(a)).round() as i32).max(1) - 1).min(count);
+                position.set_label(&format!("{} {first}–{last} / {count}", tr("Channels")));
+                if let Some(b) = arrows[0].upgrade() {
+                    b.set_sensitive(a.value() > 0.);
+                }
+                if let Some(b) = arrows[1].upgrade() {
+                    b.set_sensitive(a.value() + a.page_size() < a.upper() - 1.);
+                }
             }
-        });
+        };
+        adj.connect_changed(update.clone());
+        adj.connect_value_changed(update);
         root.append(&nav);
         root.append(&console);
     }

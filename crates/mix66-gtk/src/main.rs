@@ -61,7 +61,14 @@ enum Event {
 }
 type Tx = Sender<Event>;
 
+struct Auxiliary {
+    window: gtk::Window,
+    widgets: Widgets,
+    status: gtk::Label,
+}
 struct App {
+    aux: [Option<Auxiliary>; 2],
+    poll: Instant,
     win: gtk::ApplicationWindow,
     main: gtk::Box,
     status: gtk::Label,
@@ -146,13 +153,31 @@ impl App {
         self.error.clear();
         match event {
             Page(p) => {
-                if (p == VOLUME) != (self.page == VOLUME) {
-                    self.win.set_default_size(
-                        if p == VOLUME { 480 } else { 1120 },
-                        if p == VOLUME { 180 } else { 810 },
-                    );
+                if p >= SETTINGS {
+                    let aux = self.aux[p - SETTINGS].get_or_insert_with(|| {
+                        let window = gtk::Window::builder()
+                            .transient_for(&self.win)
+                            .hide_on_close(true)
+                            .default_width(620)
+                            .default_height(if p == VOLUME { 165 } else { 700 })
+                            .build();
+                        window.add_css_class("mix66");
+                        Auxiliary {
+                            window,
+                            widgets: Widgets::default(),
+                            status: label("", "warning"),
+                        }
+                    });
+                    aux.window.present();
+                    self.dirty = true;
+                    return;
                 }
                 if p != self.page {
+                    if !self.sim
+                        && let Err(e) = settings::remember(p)
+                    {
+                        self.error = e.to_string();
+                    }
                     self.widgets.scroll = None;
                     self.widgets.bank = None;
                 }
@@ -222,8 +247,8 @@ impl App {
                 }
             }
             Select(p) => self.command(Command::Select(p)),
-            Pref(p) => {
-                match p.save() {
+            Pref(mut p) => {
+                match p.update(self.prefs) {
                     Ok(()) => {
                         self.prefs = p;
                         theme(p.theme);
@@ -271,7 +296,7 @@ impl App {
 
     fn tray_action(&mut self, a: Action) {
         match a {
-            Action::Open => self.handle(Event::Page(0)),
+            Action::Open => self.win.present(),
             Action::Settings => self.handle(Event::Page(SETTINGS)),
             Action::Hide => self.handle(Event::Close),
             Action::Quit => self.handle(Event::Quit),
@@ -290,6 +315,15 @@ impl App {
         }
     }
     fn tick(&mut self) {
+        if self.poll.elapsed() >= Duration::from_millis(500) {
+            self.poll = Instant::now();
+            if self.prefs.pull() {
+                theme(self.prefs.theme);
+                palette(&self.win, self.prefs.theme);
+                i18n::set(self.prefs.language);
+                self.dirty = true;
+            }
+        }
         let (m, g, live, message, auto) = {
             let s = self.shared.0.lock().unwrap();
             (
@@ -328,6 +362,9 @@ impl App {
             state.gain.copy_from_slice(&m.state.gain[..2]);
             state.mute.copy_from_slice(&m.effective().mute[..2]);
             self.widgets.refresh(m);
+            for aux in self.aux.iter_mut().flatten() {
+                aux.widgets.refresh(m);
+            }
         }
         self.tray.sync(state);
         if !self.tray.available() && !self.win.is_visible() {
@@ -353,6 +390,59 @@ impl App {
                 widgets: &mut self.widgets,
             };
             view.build(&self.main, self.last.as_ref());
+            for (i, aux) in self.aux.iter_mut().enumerate() {
+                let Some(aux) = aux else { continue };
+                if !aux.window.is_visible() {
+                    continue;
+                }
+                let prefs = i == 0;
+                let title = tr(if prefs { "Settings" } else { "Monitor volume" });
+                aux.window.set_title(Some(title));
+                palette(&aux.window, self.prefs.theme);
+                aux.widgets = Widgets::default();
+                let mut side = View {
+                    page: SETTINGS + i,
+                    widgets: &mut aux.widgets,
+                    ..view
+                };
+                let content = column(12);
+                let head = row(10);
+                head.append(&brand());
+                head.append(&label(title, "brand"));
+                content.append(&head);
+                if prefs {
+                    side.settings(&content);
+                    if let Some(m) = &self.last {
+                        let panel = panel("Diagnostics", "digital");
+                        let info = label("", "sub");
+                        panel.append(&info);
+                        content.append(&panel);
+                        side.widgets.readouts.push(Box::new(move |m| {
+                            let t = mix66_core::diagnostics(&m.effective());
+                            if t != info.text() {
+                                info.set_label(&t)
+                            }
+                        }));
+                        side.widgets.refresh(m);
+                    }
+                } else if let Some(m) = &self.last {
+                    content.append(&side.master(m));
+                    side.widgets.refresh(m);
+                } else {
+                    content.append(&label(tr("Connecting…"), "sub"));
+                }
+                let container = column(6);
+                container.append(
+                    &gtk::ScrolledWindow::builder()
+                        .child(&content)
+                        .vexpand(true)
+                        .build(),
+                );
+                aux.window.set_child(Some(&container));
+                aux.status = label("", "warning");
+                aux.status.set_wrap(true);
+                container.append(&aux.status);
+            }
             for (adjustment, value) in [&self.widgets.scroll, &self.widgets.bank]
                 .into_iter()
                 .zip(offsets)
@@ -377,6 +467,10 @@ impl App {
         } else {
             &self.error
         };
+        for aux in self.aux.iter().flatten() {
+            aux.status.set_label(msg);
+            aux.status.set_visible(!msg.is_empty());
+        }
         self.status.set_label(msg);
         self.status.set_visible(!msg.is_empty());
         while let Ok(a) = self.tray.rx.try_recv() {
@@ -465,7 +559,9 @@ fn start(app: &gtk::Application, sim: Option<&'static Profile>, hidden: bool) {
         tx,
         rx,
         prefs,
-        page: 0,
+        page: if sim { 0 } else { settings::last_tab() },
+        aux: [None, None],
+        poll: Instant::now(),
         bus: 0,
         routes: Routes::new(),
         generation: 0,
@@ -485,6 +581,7 @@ fn main() {
     mix66_desktop::init_gtk();
     let mut args = std::env::args().skip(1).peekable();
     let (mut sim, mut hidden) = (None, false);
+    let mut probe = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--simulate" => {
@@ -498,6 +595,7 @@ fn main() {
                     default_profile()
                 })
             }
+            "--probe" => probe = true,
             "--tray" => hidden = true,
             "--profiles" => {
                 for p in profiles() {
@@ -506,7 +604,7 @@ fn main() {
                 return;
             }
             "--help" => {
-                println!("mix66-gtk [--simulate [PROFILE]] [--tray] [--profiles]");
+                println!("mix66-gtk [--simulate [PROFILE]] [--tray] [--profiles] [--probe]");
                 return;
             }
             _ => {
@@ -514,6 +612,16 @@ fn main() {
                 std::process::exit(2)
             }
         }
+    }
+    if probe {
+        match mix66_core::probe(sim) {
+            Ok(d) => println!("{d}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        }
+        return;
     }
     let app = gtk::Application::builder()
         .application_id(if sim.is_some() {

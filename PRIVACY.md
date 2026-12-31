@@ -20,6 +20,10 @@ The optional login entry is `autostart/io.github.m411s.mix66-rust.desktop`
 under the same XDG config root. Tray status and commands use the local
 desktop session bus.
 
+The last hardware tab is stored locally in `tab`. The frontends coordinate
+writes using `$XDG_CONFIG_HOME/mix66-shared/control.lock`. Optional display
+sharing stores language, theme and icon in `mix66-shared/appearance.json`.
+
 The application has no analytics, update service or network client.
 Cargo downloads dependencies during the initial build. Probe output and
 errors can remain in your terminal history or logs.

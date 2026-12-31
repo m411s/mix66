@@ -9,6 +9,12 @@ pub fn tr(s: &str) -> &str {
         return s;
     }
     match s {
+        "Apply or discard source changes first." => "Zuerst die Quellen übernehmen oder verwerfen.",
+        "Another mixer is writing or using mute/solo." => {
+            "Eine andere App schreibt gerade oder verwendet Mute/Solo."
+        }
+        "Share language, theme and tray icon" => "Sprache, Design und Tray-Symbol teilen",
+        "Diagnostics" => "Diagnose",
         "PLAYBACK" => "WIEDERGABE",
         "Group USB / S/PDIF" => "USB / S/PDIF gruppieren",
         "Reload" => "Neu laden",

@@ -39,6 +39,7 @@ pub struct Settings {
     pub theme: Theme,
     pub icon: Icon,
     pub monitor_link: bool,
+    pub sync_display: bool,
 }
 fn config() -> PathBuf {
     env::var_os("XDG_CONFIG_HOME")
@@ -102,21 +103,123 @@ pub fn autostart(on: bool) -> io::Result<()> {
         Ok(())
     }
 }
+
+fn shared() -> PathBuf {
+    config().join("mix66-shared")
+}
+pub fn control_lock() -> io::Result<fs::File> {
+    lock_in(&shared())
+}
+fn lock_in(dir: &Path) -> io::Result<fs::File> {
+    fs::create_dir_all(dir)?;
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(dir.join("control.lock"))?;
+    file.try_lock().map_err(io::Error::from)?;
+    Ok(file)
+}
+pub fn last_tab() -> usize {
+    fs::read_to_string(data().join("tab"))
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .filter(|&i| i < 8)
+        .unwrap_or_default()
+}
+pub fn remember(i: usize) -> io::Result<()> {
+    write(&data().join("tab"), i.to_string().as_bytes())
+}
+#[derive(Serialize, Deserialize, PartialEq)]
+struct Appearance {
+    language: Lang,
+    theme: Theme,
+    icon: Icon,
+}
 impl Settings {
+    pub fn pull(&mut self) -> bool {
+        if !self.sync_display {
+            return false;
+        }
+        let Ok(bytes) = fs::read(shared().join("appearance.json")) else {
+            return false;
+        };
+        let Ok(Appearance {
+            language,
+            theme,
+            icon,
+        }) = serde_json::from_slice(&bytes)
+        else {
+            return false;
+        };
+        let old = *self;
+        (self.language, self.theme, self.icon) = (language, theme, icon);
+        old != *self
+    }
+    pub fn update(&mut self, old: Self) -> io::Result<()> {
+        let path = shared().join("appearance.json");
+        if self.sync_display && !old.sync_display && path.exists() {
+            self.pull();
+        } else if self.sync_display
+            && (!old.sync_display
+                || (self.language, self.theme, self.icon) != (old.language, old.theme, old.icon))
+        {
+            write(
+                &path,
+                &serde_json::to_vec(&Appearance {
+                    language: self.language,
+                    theme: self.theme,
+                    icon: self.icon,
+                })?,
+            )?;
+        }
+        self.save()
+    }
+
     pub fn load() -> Self {
         let path = data().join("settings.json");
-        fs::read(if path.exists() {
+        let local = path.exists();
+        let mut prefs: Self = fs::read(if local {
             path
         } else {
             config().join("mix66/settings.json")
         })
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+        prefs.sync_display &= local;
+        prefs.pull();
+        prefs
     }
     pub fn save(self) -> io::Result<()> {
         write(&data().join("settings.json"), &serde_json::to_vec(&self)?)
     }
+}
+#[test]
+fn controller_lock_excludes_other_handles_and_releases_on_drop() {
+    let dir = env::temp_dir().join(format!("mix66-lock-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let guard = lock_in(&dir).unwrap();
+    assert_eq!(lock_in(&dir).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+    drop(guard);
+    drop(lock_in(&dir).unwrap());
+    fs::remove_file(dir.join("control.lock")).unwrap();
+    fs::remove_dir(dir).unwrap();
+}
+#[test]
+fn appearance_excludes_device_preferences() {
+    let bytes = serde_json::to_value(Appearance {
+        language: Lang::De,
+        theme: Theme::Light,
+        icon: Icon::White,
+    })
+    .unwrap();
+    assert_eq!(
+        bytes,
+        serde_json::json!({"language":"de","theme":"light","icon":"white"})
+    );
+    let old: Settings = serde_json::from_str(r#"{"monitor_link":true}"#).unwrap();
+    assert!(old.monitor_link && !old.sync_display);
 }
 #[test]
 fn settings_and_desktop_entry() {
@@ -125,6 +228,7 @@ fn settings_and_desktop_entry() {
         theme: Theme::Dark,
         icon: Icon::Speaker,
         monitor_link: true,
+        sync_display: false,
     };
     assert_eq!(
         serde_json::from_slice::<Settings>(&serde_json::to_vec(&prefs).unwrap()).unwrap(),

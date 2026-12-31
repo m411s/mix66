@@ -72,6 +72,37 @@ pub fn connect() -> Result<impl Backend> {
 pub fn dbfs(v: u16) -> f32 {
     20. * (f32::from(v) / 4095.).log10()
 }
+/// Read-only summary, without serial numbers or USB addresses.
+pub fn diagnostics(state: &Snapshot) -> String {
+    use std::fmt::Write;
+    let mut out = format!(
+        "{} | Sync: {} | {} meters",
+        state.profile.name,
+        state.sync,
+        state.meters.len()
+    );
+    for i in 0..state.profile.outputs {
+        let _ = write!(
+            out,
+            "\nOUT {}: {} / {} dB / mute {}",
+            i + 1,
+            state.routes[i],
+            state.gain[i],
+            state.mute[i]
+        );
+    }
+    out
+}
+pub fn probe(sim: Option<&'static Profile>) -> Result<String> {
+    let mut device: Box<dyn Backend> = if let Some(p) = sim {
+        Box::new(Simulator::new(p))
+    } else {
+        Box::new(connect()?)
+    };
+    let mut state = device.state()?;
+    state.meters = device.meters()?;
+    Ok(diagnostics(&state))
+}
 #[cfg(test)]
 mod tests {
     use super::*;

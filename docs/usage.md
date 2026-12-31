@@ -1,5 +1,10 @@
 # Using Mix 6i6
 
+GTK 4 is the default Linux application. For egui, add `-p mix66-gui` after `cargo run`.
+Both frontends remember the last hardware tab. Settings and monitor volume open
+in separate windows. Use **Settings → Diagnostics** or `--probe` for a read-only
+summary of sync, meter count, output routing, gain and mute.
+
 ## Choose a mode
 
 - **Simulator** runs with `cargo run --locked -- --simulate`. Its generated
@@ -30,6 +35,12 @@ These are base-rate layouts. The simulator models the shared mixer controls,
 not all device-specific features such as Air, phantom power or sample-rate changes.
 
 ## Mixer
+
+Select the dB value and type a level. Press Enter to confirm. Mix levels
+use 0.5 dB steps and output levels use 1 dB steps. The arrows step through
+the input bank while both monitor channels stay visible. The mixer displays
+active sources during routing previews. Resolve a pending source change
+before editing the corresponding fader.
 
 Use Ctrl+1 through Ctrl+8 to select tabs in display order and Ctrl+, for settings.
 
@@ -128,6 +139,19 @@ from the tray to exit. Without a tray, closing the window exits the app.
 - Hardware defaults to read-only, including at login. A locked tray
   gesture opens the enable dialog. It does not replay the gesture.
 - The simulator has its own tray and never enables login startup.
+
+## Running multiple frontends
+
+Enable **Share language, theme and tray icon** in each participating app.
+The first app seeds the shared preferences. Others adopt them on opt-in.
+Monitor linking, device access, startup and last tab remain local.
+
+The updated GTK, egui and local Python builds coordinate hardware writes
+through an advisory file lock. During mix isolation, clear mute and solo
+in the controller that activated them before editing in another app.
+Other ALSA software and older builds can bypass the lock. Recovery data
+is local to each frontend. After a crash, reopen the same frontend and
+check levels before continuing.
 
 ## Automatic control at startup
 

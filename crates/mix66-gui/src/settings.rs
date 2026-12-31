@@ -19,6 +19,10 @@ impl SettingsUi for Settings {
         let l = self.language;
         ui.spacing_mut().interact_size.y = 30.;
         ui.heading(l.text("Settings", "Einstellungen"));
+        ui.checkbox(
+            &mut self.sync_display,
+            crate::i18n::tr("Share language, theme and tray icon"),
+        );
         ui.add_space(9.);
         design::panel(
             ui,

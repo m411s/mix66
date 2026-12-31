@@ -98,6 +98,85 @@ pub fn slider(vertical: bool, lo: f64, hi: f64, step: f64, value: f64) -> gtk::S
     }
     s
 }
+
+pub fn numeric(scale: &gtk::Scale) -> gtk::Entry {
+    let entry = gtk::Entry::builder()
+        .width_chars(7)
+        .max_width_chars(8)
+        .tooltip_text("dB · Enter")
+        .build();
+    entry.add_css_class("numeric");
+    let refresh = |s: &gtk::Scale, e: &gtk::Entry| e.set_text(&format!("{} dB", gain(s.value())));
+    refresh(scale, &entry);
+    let weak = entry.downgrade();
+    scale.connect_value_changed(move |s| {
+        if let Some(e) = weak.upgrade() {
+            refresh(s, &e)
+        }
+    });
+    let s = scale.clone();
+    entry.connect_has_focus_notify(move |e| {
+        if !e.has_focus() {
+            refresh(&s, e)
+        }
+    });
+    let s = scale.clone();
+    entry.connect_activate(move |e| {
+        let a = s.adjustment();
+        if let Ok(v) = e
+            .text()
+            .trim_end_matches("dB")
+            .trim()
+            .replace(',', ".")
+            .parse::<f64>()
+            && s.is_sensitive()
+            && (a.lower()..=a.upper()).contains(&v)
+        {
+            s.set_value((v / a.step_increment()).round() * a.step_increment());
+        }
+        refresh(&s, e);
+        e.select_region(0, -1);
+    });
+    scale
+        .bind_property("sensitive", &entry, "sensitive")
+        .sync_create()
+        .build();
+    entry
+}
+fn ribbon(row: &gtk::Box) -> gtk::ScrolledWindow {
+    gtk::ScrolledWindow::builder()
+        .child(row)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .build()
+}
+pub fn brand() -> gtk::DrawingArea {
+    let icon = gtk::DrawingArea::builder()
+        .content_width(34)
+        .content_height(34)
+        .valign(gtk::Align::Center)
+        .build();
+    icon.set_draw_func(|_, c, _, _| {
+        use std::f64::consts::FRAC_PI_2 as q;
+        c.set_source_rgb(0.27, 0.85, 0.71);
+        for (x, y, a) in [
+            (25., 9., -q),
+            (25., 25., 0.),
+            (9., 25., q),
+            (9., 9., 2. * q),
+        ] {
+            c.arc(x, y, 9., a, a + q);
+        }
+        let _ = c.fill();
+        c.set_source_rgb(0.05, 0.18, 0.17);
+        for (x, y) in [(9., 12.), (17., 21.), (25., 15.)] {
+            c.rectangle(x - 1., 7., 2., 20.);
+            c.rectangle(x - 3., y - 3., 6., 7.);
+        }
+        let _ = c.fill();
+    });
+    icon
+}
 pub enum Signal {
     Slot(usize),
     Source(String),
@@ -250,7 +329,7 @@ impl View<'_> {
     }
     pub fn build(&mut self, root: &gtk::Box, model: Option<&Mixer>) {
         let head = row(10);
-        head.append(&label("▮▥▮", "logo"));
+        head.append(&brand());
         head.append(&label("Mix 6i6", "brand"));
         if self.page == VOLUME
             && self.live
@@ -314,7 +393,7 @@ impl View<'_> {
         );
         prefs.set_tooltip_text(Some("Ctrl+,"));
         head.append(&prefs);
-        root.append(&head);
+        root.append(&ribbon(&head));
         let nav = row(3);
         nav.add_css_class("nav");
         for (i, t) in TABS.iter().enumerate() {
@@ -323,7 +402,7 @@ impl View<'_> {
             b.set_tooltip_text(Some(&format!("Ctrl+{}", i + 1)));
             nav.append(&b)
         }
-        root.append(&nav);
+        root.append(&ribbon(&nav));
         let body = column(10);
         let sc = gtk::ScrolledWindow::builder()
             .child(&body)
@@ -389,6 +468,6 @@ impl View<'_> {
             reload.set_sensitive(!self.live || !m.isolated());
             foot.append(&reload)
         }
-        root.append(&foot);
+        root.append(&ribbon(&foot));
     }
 }

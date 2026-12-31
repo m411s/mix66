@@ -72,6 +72,11 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
         .map(|id| crate::settings::data().join(format!("listen-{id}.json")));
     let mut mixer = crate::recovery::load(path.as_deref(), dev.state()?);
     let mut last = Instant::now();
+    let mut lease = if !sim && mixer.isolated() {
+        Some(crate::settings::control_lock().map_err(|e| e.to_string())?)
+    } else {
+        None
+    };
     {
         let mut s = shared.0.lock().unwrap();
         s.pending = None;
@@ -100,28 +105,48 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
                 s.live = true;
                 s.message.clear();
             }
-            Some(Command::Edit(edit)) if s.live => match commit(dev.as_mut(), &mixer, edit) {
-                Ok(new) => {
-                    s.message.clear();
-                    if !sim
-                        && (mixer.isolated() || new.isolated())
-                        && crate::recovery::save(path.as_deref(), &new).is_err()
-                    {
-                        s.message =
-                            "Recovery unavailable. Keep the mixer open during mute or solo.".into();
-                    }
-                    mixer = new;
-                }
-                Err(e) => {
-                    s.message = e;
-                    shared.1.notify_all();
-                    if !dev.state()?.same_controls(&mixer.effective()) {
-                        s.live = false;
-                        s.message
-                            .push_str("  Controls changed. Reload and check levels.");
+            Some(Command::Edit(edit)) if s.live => {
+                if !sim && lease.is_none() {
+                    match crate::settings::control_lock() {
+                        Ok(file) => lease = Some(file),
+                        Err(e) => {
+                            s.message = if e.kind() == std::io::ErrorKind::WouldBlock {
+                                "Another mixer is writing or using mute/solo.".into()
+                            } else {
+                                e.to_string()
+                            };
+                            shared.1.notify_all();
+                            continue;
+                        }
                     }
                 }
-            },
+                match commit(dev.as_mut(), &mixer, edit) {
+                    Ok(new) => {
+                        s.message.clear();
+                        if !sim
+                            && (mixer.isolated() || new.isolated())
+                            && crate::recovery::save(path.as_deref(), &new).is_err()
+                        {
+                            s.message =
+                                "Recovery unavailable. Keep the mixer open during mute or solo."
+                                    .into();
+                        }
+                        mixer = new;
+                    }
+                    Err(e) => {
+                        s.message = e;
+                        shared.1.notify_all();
+                        if !dev.state()?.same_controls(&mixer.effective()) {
+                            s.live = false;
+                            s.message
+                                .push_str("  Controls changed. Reload and check levels.");
+                        }
+                    }
+                }
+                if !mixer.isolated() {
+                    lease = None;
+                }
+            }
             Some(Command::Reload) => {
                 if !sim {
                     dev = Box::new(connect()?);
@@ -133,6 +158,9 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
                     .recovery_key()
                     .map(|id| crate::settings::data().join(format!("listen-{id}.json")));
                 mixer = crate::recovery::load(path.as_deref(), dev.state()?);
+                if !mixer.isolated() {
+                    lease = None;
+                }
                 s.live = sim;
                 s.message.clear();
                 s.generation += 1;

@@ -84,7 +84,7 @@ pub fn strip(ui: &mut Ui, accent: Color, category: &str, name: &str, width: f32)
     ui.label(RichText::new(category).size(11.).strong().color(accent));
     ui.label(RichText::new(name).size(20.).strong());
 }
-pub const HEIGHT: f32 = 216.;
+pub const HEIGHT: f32 = 194.;
 pub fn fader<T: egui::emath::Numeric>(
     ui: &mut Ui,
     gain: &mut T,

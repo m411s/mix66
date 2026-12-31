@@ -1,8 +1,8 @@
 # Mix 6i6
 
-A Linux mixer for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust. Choose egui or GTK 4.
+A Linux mixer for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust and GTK 4. An alternative egui frontend is available.
 
-![Mixer running with synthetic signals](docs/simulator.png)
+![Mixer running with synthetic signals](docs/gtk-simulator.png)
 
 ## Status
 
@@ -14,7 +14,7 @@ levels before enabling live control. This project is independent of Focusrite.
 
 ## Quick start
 
-Use current stable Rust on a Linux desktop with OpenGL and the ALSA runtime.
+Use stable Rust, GTK 4.12 or later with development headers, pkg-config and the ALSA runtime.
 
 ```sh
 cargo run --locked -- --simulate
@@ -33,20 +33,20 @@ The mixer includes direct monitoring, live matrix levels, staged routing,
 peak meters and a Linux tray. In **Settings** choose German or English
 and a system, dark or light appearance. See [desktop controls](docs/usage.md#desktop).
 
-## GTK 4
+## Alternative egui frontend
 
-![Native GTK mixer with simulated channels](docs/gtk-simulator.png)
+![egui mixer with simulated channels](docs/simulator.png)
 
-The additional [GTK frontend](crates/mix66-gtk) uses the same mixer, simulator
+The [egui frontend](crates/mix66-gui) uses the same mixer, simulator
 and hardware worker. Install GTK 4.12 or newer with development files and
 pkg-config for the GTK build or full workspace checks. See [setup](docs/deployment.md#gtk-4).
 
 ```sh
-cargo run -p mix66-gtk --locked -- --simulate
-cargo run -p mix66-gtk --locked
+cargo run -p mix66-gui --locked -- --simulate
+cargo run -p mix66-gui --locked
 ```
 
-The default `cargo run` still launches egui. GTK has separate startup permissions,
+The default `cargo run` launches GTK 4. Each frontend has separate startup permissions,
 preferences, login entry, tray icon and recovery files.
 
 ## Development

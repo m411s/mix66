@@ -25,6 +25,22 @@ fn collect<T: IsA<gtk::Widget>>(root: &gtk::Widget, result: &mut Vec<T>) {
 #[ignore = "requires a GTK display, simulator only"]
 fn native_views_and_live_edits() {
     gtk::init().unwrap();
+    let s = slider(true, -80., 12., 0.5, -8.);
+    let entry = numeric(&s);
+    for (text, expected) in [
+        ("-12,5", -12.5),
+        ("nan", -12.5),
+        ("50", -12.5),
+        ("-13.2 dB", -13.),
+    ] {
+        entry.set_text(text);
+        entry.emit_activate();
+        assert_eq!(s.value(), expected);
+    }
+    s.set_sensitive(false);
+    entry.set_text("0");
+    entry.emit_activate();
+    assert_eq!(s.value(), -13.);
     let provider = gtk::CssProvider::new();
     provider.load_from_string(include_str!("style.css"));
     gtk::style_context_add_provider_for_display(

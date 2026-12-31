@@ -1,7 +1,7 @@
 mod controls;
 mod design;
 use eframe::egui::{self, Color32, RichText};
-use mix66_core::{Backend, Edit, Simulator, connect, dbfs, default_profile, profile, profiles};
+use mix66_core::{Edit, dbfs, default_profile, profile, profiles};
 use session::{Command, Shared};
 use std::time::Duration;
 mod desktop;
@@ -74,7 +74,10 @@ fn channel(ui: &mut egui::Ui, name: String, info: String, raw: Option<u16>) {
     meter(ui, raw);
     ui.add_space(8.);
 }
+const TABS: [usize; 8] = [1, 5, 0, 6, 2, 4, 8, 3];
 struct App {
+    preferences: bool,
+    poll: std::time::Instant,
     tray: tray::Tray,
     prefs: settings::Settings,
     start: bool,
@@ -133,7 +136,7 @@ impl App {
             return;
         };
         let s = &m.state;
-        const TABS: [usize; 8] = [1, 5, 0, 6, 2, 4, 8, 3];
+
         if !self.confirm && !self.closing && !self.draft.confirming() {
             ctx.input_mut(|input| {
                 use egui::Key::*;
@@ -142,7 +145,11 @@ impl App {
                     .zip(TABS.into_iter().chain([7]))
                 {
                     if input.consume_key(egui::Modifiers::CTRL, key) {
-                        self.view = view;
+                        if view == 7 {
+                            self.preferences = true;
+                        } else {
+                            self.view = view;
+                        }
                     }
                 }
             });
@@ -201,10 +208,10 @@ impl App {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .selectable_label(self.view == 7, tr("Settings"))
+                            .selectable_label(self.preferences, tr("Settings"))
                             .clicked()
                         {
-                            self.view = 7;
+                            self.preferences = true;
                         }
                         if self.sim {
                             ui.colored_label(design::tone(ui, 0xffcf71, 0x885400), "SIMULATOR");
@@ -289,6 +296,7 @@ impl App {
                             0 => pages::levels(ui, &m),
                             1 => controls::mixer(
                                 ui,
+                                &self.draft,
                                 &m,
                                 &mut self.bus,
                                 live,
@@ -329,24 +337,6 @@ impl App {
                                         &mut edit,
                                     );
                                     self.draft.routes(ui, &m, live, 0..2);
-                                }
-                            }
-                            7 => {
-                                self.prefs.show(ui, &mut self.start, self.sim);
-                                if !self.sim {
-                                    design::panel(
-                                        ui,
-                                        design::Section::Output,
-                                        tr("Device control"),
-                                        |ui| {
-                                            settings::startup_option(
-                                                ui,
-                                                self.prefs.language,
-                                                session.startup.as_mut(),
-                                                &mut self.error,
-                                            )
-                                        },
-                                    );
                                 }
                             }
                             _ => {
@@ -417,34 +407,12 @@ fn main() -> eframe::Result {
     }
     let sim = simulation.is_some();
     if probe {
-        let backend: Result<Box<dyn Backend>, String> = if let Some(p) = simulation {
-            Ok(Box::new(Simulator::new(p)))
-        } else {
-            connect().map(|d| Box::new(d) as Box<dyn Backend>)
-        };
-        let result = backend.and_then(|mut device| {
-            let state = device.state()?;
-            let values = device.meters()?;
-            println!(
-                "{} | Sync: {} | {} meters",
-                state.profile.name,
-                state.sync,
-                values.len()
-            );
-            for i in 0..state.profile.outputs {
-                println!(
-                    "OUT {}: {} / {} dB / mute {}",
-                    i + 1,
-                    state.routes[i],
-                    state.gain[i],
-                    state.mute[i]
-                );
+        match mix66_core::probe(simulation) {
+            Ok(d) => println!("{d}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
             }
-            Ok(())
-        });
-        if let Err(e) = result {
-            eprintln!("{e}");
-            std::process::exit(1);
         }
         return Ok(());
     }
@@ -463,12 +431,14 @@ fn main() -> eframe::Result {
         prefs,
         start,
         compact: false,
+        preferences: false,
+        poll: std::time::Instant::now(),
         exit: false,
         error: String::new(),
         last_message: String::new(),
         shared,
         bus: 0,
-        view: 1,
+        view: if sim { 1 } else { TABS[settings::last_tab()] },
         sim,
         generation: 0,
         confirm: false,
