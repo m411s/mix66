@@ -1,4 +1,4 @@
-# Working on Mix 6i6
+# Working on scarlett-rs
 
 Use English for code and documentation. Keep device access in mix66-core
 and desktop code in mix66-gui. Preserve read-only startup and probe behaviour.

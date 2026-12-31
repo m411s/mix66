@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-[Report privately on GitHub](https://github.com/m411s/mix66/security/advisories/new).
+[Report privately on GitHub](https://github.com/m411s/scarlett-rs/security/advisories/new).
 Include the affected commit, OS, reproduction steps and impact.
 Omit serial numbers and personal data.
 

@@ -1,0 +1,54 @@
+.mix66 { background-color:mix(@theme_bg_color,#40618b,0.055); }
+.mix66 > box {padding:16px 19px;}
+.mix66 .brand {font-size:20px; font-weight:800;}
+.mix66 .logo {color:#101a27;background:#36dbb4;padding:4px 6px;border-radius:8px;font-weight:bold;}
+.mix66 .tag,.mix66 .heading {font-weight:600;}
+.mix66 .sub {opacity:0.8;font-size:12px;}
+.mix66 .numeric {font-family:monospace;font-weight:600;font-size:13px;}
+.mix66 .warning {color:mix(currentColor,#e6a726,0.68);font-weight:bold;}
+.mix66 .accent {color:mix(currentColor,#10ad90,0.75);font-weight:bold;}
+.mix66 button {padding:4px 10px;min-height:23px;border-radius:7px;}
+.mix66 .nav {border-bottom:1px solid alpha(currentColor,0.15);}
+.mix66 .nav button {background:none;border:none;box-shadow:none;border-radius:0;font-weight:600;padding:5px 10px;border-bottom:3px solid transparent;}
+.mix66 .nav button:hover {background:alpha(currentColor,0.08);}
+.mix66 button.chosen,.mix66 button.chosen:disabled {background:#126858;color:white;opacity:1;}
+.mix66 .nav button.chosen {background:alpha(#14967f,0.15);border-bottom-color:#18bb98;color:inherit;}
+.mix66 .panel,.mix66 .strip {border:1px solid alpha(currentColor,0.12);background:alpha(currentColor,0.055);border-radius:12px;padding:14px;}
+.mix66 .strip {min-width:133px;padding:8px 10px;border-top:3px solid #28bc9e;}
+.mix66 .strip.out {border-top-color:#ed7385;}
+.mix66 .strip.usb {border-top-color:#a48cee;}
+.mix66 .strip.digital {border-top-color:#589ee1;}
+.mix66 .heading {border-left:4px solid #28bc9e;padding-left:9px;font-size:15px;}
+.mix66 .out .heading {border-color:#ed7385;}
+.mix66 .usb .heading {border-color:#a48cee;}
+.mix66 .digital .heading {border-color:#589ee1;}
+.mix66 .category {font-size:11px;font-weight:800;letter-spacing:1px;}
+.mix66 .input .category,.mix66 .input .heading {color:mix(currentColor,#09b78f,0.65);}
+.mix66 .out .category,.mix66 .out .heading {color:mix(currentColor,#f35370,0.68);}
+.mix66 .usb .category,.mix66 .usb .heading {color:mix(currentColor,#9981ec,0.66);}
+.mix66 .digital .category,.mix66 .digital .heading {color:mix(currentColor,#589ee1,0.65);}
+.mix66 .channel {font-size:19px;font-weight:700;}
+.mix66 .strip button {padding:3px 7px;}
+.mix66 button.flat {padding:1px 6px;}
+.mix66 button.muted {background:#be324e;color:white;}
+.mix66 button.solo {background:#ffd54e;color:#202020;}
+.mix66 button.dimmed {box-shadow:inset 0 0 0 1px #dd566a;}
+.mix66 scale highlight {background:#13967f;}
+.mix66 scale.fader {padding:10px 7px;}
+.mix66 scale.fader trough {min-width:6px;background:alpha(currentColor,0.17);}
+.mix66 scale.fader highlight {background:transparent;}
+.mix66 scale.fader slider {min-height:30px;min-width:26px;border-radius:5px;background-image:linear-gradient(to bottom,#dce6f2 45%,#354457 46%,#354457 54%,#dce6f2 55%);border:1px solid #7e8a99;}
+.mix66 scale.fader:hover slider {border-color:#19bb98;}
+.mix66.dark {background:#131821;color:#eaf0f9;}
+.mix66.light {background:#f1f5fa;color:#172133;}
+.mix66.dark .panel, .mix66.dark .strip {background:#202631;}
+.mix66.light .panel, .mix66.light .strip {background:white;}
+.mix66.dark .strip button:not(.muted):not(.solo), .mix66.dark .panel button:not(.chosen):not(.muted):not(.solo) {background:#313a49;color:#eaf0f9;}
+.mix66.dark .strip button:hover:not(.muted):not(.solo) {background:#424e61;}
+.mix66.light .input .category,.mix66.light .input .heading {color:#006959;}
+.mix66.light .out .category,.mix66.light .out .heading {color:#b6344b;}
+.mix66.light .usb .category,.mix66.light .usb .heading {color:#6444b0;}
+.mix66.light .digital .category,.mix66.light .digital .heading {color:#245788;}
+.mix66 scale.horizontal slider,.mix66 switch slider {background:#d8e1ee;border:1px solid #76859a;}
+.mix66 scale.horizontal trough {background:alpha(currentColor,0.18);min-height:5px;border:none;}
+.mix66 switch:checked {background:#148471;}

@@ -1,13 +1,15 @@
 [workspace]
 resolver = "3"
-members = ["crates/mix66-core", "crates/mix66-gui"]
+members = ["crates/mix66-core", "crates/mix66-gui", "crates/mix66-gtk", "crates/mix66-desktop"]
+default-members = ["crates/mix66-gtk"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/m411s/mix66"
+repository = "https://github.com/m411s/scarlett-rs"
 
 [workspace.dependencies]
+mix66-desktop = { path = "crates/mix66-desktop" }
 mix66-core = { path = "crates/mix66-core" }
 eframe = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }

@@ -2,14 +2,17 @@
 
 ## Next
 
-- Add a simulated backend for mixer tests without hardware.
-- Verify gain and pan writes on Linux with explicit device selection and readback.
+- Verify audible changes in a supervised hardware session, starting at low monitor volume.
+- Validate isolation recovery across a physical USB reconnect.
 
 ## Later
 
-- Add mute, solo, stereo pairing, tray controls and English/German localisation.
 - Investigate Windows and macOS control interfaces for this device generation.
 
 ## Done
 
-- Read-only Linux probe, live levels, mixer and routing views.
+- Linux tray, opt-in autostart, English/German UI and appearance preferences.
+- Matrix, direct monitoring, USB capture routing and guarded isolation recovery.
+
+- Linux probe, live levels, mixer and routing views.
+- Device simulator, automated tests and opt-in Linux control path.

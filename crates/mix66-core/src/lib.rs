@@ -1,21 +1,61 @@
-//! Device snapshots and read-only Linux access for Mix 6i6.
+//! Mixer model and device access for Mix 6i6.
+mod profile;
+pub use profile::*;
+mod mixer;
+mod simulator;
+pub use mixer::*;
+pub use simulator::Simulator;
 #[cfg(target_os = "linux")]
 mod linux;
 
-#[derive(Clone, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
+    pub profile: &'static Profile,
     pub sync: String,
-    pub mode: [String; 2],
-    pub pad: [bool; 2],
-    pub routes: [String; 30],
-    pub gain: [i32; 4],
-    pub mute: [bool; 4],
-    pub mix: [[f32; 10]; 18],
-    pub meters: [u16; 30],
+    pub mode: Vec<String>,
+    pub pad: Vec<bool>,
+    pub routes: Vec<String>,
+    pub gain: Vec<i32>,
+    pub mute: Vec<bool>,
+    pub mix: Vec<Vec<f32>>,
+    pub meters: Vec<u16>,
+}
+impl Default for Snapshot {
+    fn default() -> Self {
+        Self::new(default_profile())
+    }
+}
+impl Snapshot {
+    pub fn new(p: &'static Profile) -> Self {
+        Self {
+            profile: p,
+            sync: String::new(),
+            mode: vec!["Line".into(); p.instruments],
+            pad: vec![false; p.pads],
+            routes: vec!["Off".into(); p.meters()],
+            gain: vec![0; p.outputs],
+            mute: vec![false; p.outputs],
+            mix: vec![vec![-80.; p.buses]; p.slots],
+            meters: vec![0; p.meters()],
+        }
+    }
+    pub fn slot(&self, i: usize) -> usize {
+        self.profile.mix_range().start + i
+    }
 }
 pub trait Backend {
-    fn state(&mut self) -> Result<Snapshot, String>;
-    fn meters(&mut self) -> Result<[u16; 30], String>;
+    /// Local key for matching a saved listening state. Never used by the simulator.
+    fn recovery_key(&self) -> Option<String> {
+        None
+    }
+    fn enable(&mut self) -> Result<()> {
+        Err("Read only".into())
+    }
+    fn set(&mut self, _change: &Change) -> Result<()> {
+        Err("Read only".into())
+    }
+    fn state(&mut self) -> Result<Snapshot>;
+    fn meters(&mut self) -> Result<Vec<u16>>;
 }
 impl Snapshot {
     pub fn level(&self, name: &str) -> Option<u16> {
@@ -26,11 +66,42 @@ impl Snapshot {
     }
 }
 #[cfg(target_os = "linux")]
-pub fn connect() -> Result<impl Backend, String> {
+pub fn connect() -> Result<impl Backend> {
     linux::Scarlett::open()
 }
 pub fn dbfs(v: u16) -> f32 {
     20. * (f32::from(v) / 4095.).log10()
+}
+/// Read-only summary, without serial numbers or USB addresses.
+pub fn diagnostics(state: &Snapshot) -> String {
+    use std::fmt::Write;
+    let mut out = format!(
+        "{} | Sync: {} | {} meters",
+        state.profile.name,
+        state.sync,
+        state.meters.len()
+    );
+    for i in 0..state.profile.outputs {
+        let _ = write!(
+            out,
+            "\nOUT {}: {} / {} dB / mute {}",
+            i + 1,
+            state.routes[i],
+            state.gain[i],
+            state.mute[i]
+        );
+    }
+    out
+}
+pub fn probe(sim: Option<&'static Profile>) -> Result<String> {
+    let mut device: Box<dyn Backend> = if let Some(p) = sim {
+        Box::new(Simulator::new(p))
+    } else {
+        Box::new(connect()?)
+    };
+    let mut state = device.state()?;
+    state.meters = device.meters()?;
+    Ok(diagnostics(&state))
 }
 #[cfg(test)]
 mod tests {

@@ -1,36 +1,72 @@
-# Mix 6i6
+# scarlett-rs
 
-A read-only Linux monitor for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust and egui.
+A Linux mixer for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust and GTK 4. An alternative egui frontend is available.
+
+GTK 4 is the primary Linux frontend. See [scarlett-py](https://github.com/m411s/scarlett-py) for the Python edition.
+The installed application, Cargo packages and configuration paths retain their existing Mix 6i6 names for compatibility.
+
+![Mixer running with synthetic signals](docs/gtk-simulator.png)
 
 ## Status
 
-Early prototype. View live levels, inspect the five stereo mixes and trace
-signals to their destinations. Use your existing controller for edits.
-Mix 6i6 is independent of Focusrite and is not endorsed by the manufacturer.
+Early prototype. **Hardware starts read-only by default.** The simulator provides a working
+mixer without opening an audio device. Live ALSA writes are experimental.
+The 8i6 Gen 3 and 18i8 Gen 2 are available as [simulator profiles](docs/usage.md#device-profiles).
+Use one active controller at a time and lower the monitor and headphone
+levels before enabling live control. This project is independent of Focusrite.
 
 ## Quick start
 
-Connect one Scarlett 6i6 Gen 2. Use a recent stable Rust toolchain, Linux
-with ALSA and a Wayland or X11 desktop with OpenGL.
+Use stable Rust, GTK 4.12 or later with development headers, pkg-config and the ALSA runtime.
 
 ```sh
+cargo run --locked -- --simulate
 cargo run --locked -- --probe
 cargo run --locked
 ```
 
+The first command runs the simulator. The second checks a connected device
+without writing. The third starts the hardware UI with your saved startup preference.
 See [setup](docs/deployment.md) and the [usage guide](docs/usage.md).
+
+List models with `cargo run --locked -- --profiles`. Use the model picker
+in simulation or pass a profile ID after `--simulate`.
+
+The mixer includes direct monitoring, live matrix levels, staged routing,
+peak meters and a Linux tray. In **Settings** choose German or English
+and a system, dark or light appearance. See [desktop controls](docs/usage.md#desktop).
+
+## Alternative egui frontend
+
+![egui mixer with simulated channels](docs/simulator.png)
+
+The [egui frontend](crates/mix66-gui) uses the same mixer, simulator
+and hardware worker. Install GTK 4.12 or newer with development files and
+pkg-config for the GTK build or full workspace checks. See [setup](docs/deployment.md#gtk-4).
+
+```sh
+cargo run -p mix66-gui --locked -- --simulate
+cargo run -p mix66-gui --locked
+```
+
+The default `cargo run` launches GTK 4. Each frontend has separate startup permissions,
+preferences, login entry, tray icon and recovery files.
 
 ## Development
 
-The [core](crates/mix66-core) handles the device and the [GUI](crates/mix66-gui)
-renders snapshots. Read the [architecture](docs/architecture.md),
-[roadmap](docs/roadmap.md) and [changelog](CHANGELOG.md).
+The [core](crates/mix66-core) owns the mixer model, simulation and ALSA access.
+The [desktop library](crates/mix66-desktop) supports [egui](crates/mix66-gui) and [GTK](crates/mix66-gtk).
+See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) and
+[changelog](CHANGELOG.md).
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
+
+The default tests run without a sound card. The separate, ignored hardware
+check is documented in [deployment](docs/deployment.md).
 
 ## Project information
 
