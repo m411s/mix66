@@ -1,3 +1,4 @@
+use crate::settings::SettingsUi;
 use crate::{
     App, controls, egui,
     i18n::tr,

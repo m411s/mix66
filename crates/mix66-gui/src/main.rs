@@ -1,16 +1,14 @@
 mod controls;
 mod design;
-mod recovery;
-mod session;
 use eframe::egui::{self, Color32, RichText};
 use mix66_core::{Backend, Edit, Simulator, connect, dbfs, default_profile, profile, profiles};
 use session::{Command, Shared};
 use std::time::Duration;
 mod desktop;
-mod i18n;
+use mix66_desktop::{i18n, session, tray};
+use settings::SettingsUi;
 mod pages;
 mod settings;
-mod tray;
 use i18n::tr;
 use pages::Draft;
 

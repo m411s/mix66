@@ -20,6 +20,23 @@ currently running binary with `--tray`. Enable it from a stable installation
 path. Toggle it off and on again after moving the binary. The Rust entry is
 independent of any Python launcher. Keep only one controller active.
 
+## GTK 4
+
+On Ubuntu 24.04 or later, install `libgtk-4-dev` and `pkg-config`. GTK 4.12
+or later is required. Build and launch the GTK binary separately.
+
+```sh
+cargo build --locked --release -p mix66-gtk
+./target/release/mix66-gtk --simulate 6i6-gen2
+./target/release/mix66-gtk
+```
+
+Use `--tray` to start hidden when a tray host is available. The GTK window and
+tray can run alongside the egui frontend. Enable writes in one app at a time.
+To exercise native widgets with simulated devices on a graphical desktop run
+`cargo test --locked -p mix66-gtk native_views -- --ignored`.
+The standard egui build does not require GTK development packages.
+
 ## Releases
 
 This prototype runs from source. Before distributing binaries, review

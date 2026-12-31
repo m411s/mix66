@@ -3,7 +3,11 @@ use ksni::{
     blocking::{Handle, TrayMethods},
     menu::*,
 };
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+    mpsc::{self, Receiver, Sender},
+};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
     Open,
@@ -25,6 +29,7 @@ pub struct State {
     pub gain: [i32; 2],
 }
 struct Item {
+    online: Arc<AtomicBool>,
     state: State,
     tx: Sender<Action>,
 }
@@ -35,6 +40,14 @@ impl Item {
 }
 impl ksni::Tray for Item {
     fn id(&self) -> String {
+        if crate::gtk() {
+            return if self.state.sim {
+                "mix66-gtk-sim"
+            } else {
+                "mix66-gtk"
+            }
+            .into();
+        }
         if self.state.sim {
             "mix66-simulator"
         } else {
@@ -43,6 +56,14 @@ impl ksni::Tray for Item {
         .into()
     }
     fn title(&self) -> String {
+        if crate::gtk() {
+            return if self.state.sim {
+                "Mix 6i6 · GTK Simulator"
+            } else {
+                "Mix 6i6 · GTK"
+            }
+            .into();
+        }
         if self.state.sim {
             "Mix 6i6 · Simulator"
         } else {
@@ -61,9 +82,13 @@ impl ksni::Tray for Item {
             self.send(Action::Wheel(d.signum()))
         }
     }
+    fn watcher_online(&self) {
+        self.online.store(true, Ordering::Release);
+    }
     fn watcher_offline(&self, _: ksni::OfflineReason) -> bool {
+        self.online.store(false, Ordering::Release);
         self.send(Action::Open);
-        false
+        true
     }
     fn icon_name(&self) -> String {
         if self.state.prefs.icon != Icon::Speaker {
@@ -164,6 +189,7 @@ impl ksni::Tray for Item {
     }
 }
 pub struct Tray {
+    online: Arc<AtomicBool>,
     handle: Option<Handle<Item>>,
     last: State,
     pub rx: Receiver<Action>,
@@ -178,18 +204,27 @@ impl Drop for Tray {
 impl Tray {
     pub fn new(state: State) -> Self {
         let (tx, rx) = mpsc::channel();
-        let handle = Item { state, tx }
-            .spawn()
-            .map_err(|e| eprintln!("Tray unavailable: {e}"))
-            .ok();
+        // Stay subscribed when the desktop starts the watcher after login.
+        // Never hide the mixer until a watcher is available.
+        let online = Arc::new(AtomicBool::new(true));
+        let handle = Item {
+            state,
+            tx,
+            online: online.clone(),
+        }
+        .assume_sni_available(true)
+        .spawn()
+        .map_err(|e| eprintln!("Tray unavailable: {e}"))
+        .ok();
         Self {
             handle,
+            online,
             rx,
             last: state,
         }
     }
     pub fn available(&self) -> bool {
-        self.handle.as_ref().is_some_and(|h| !h.is_closed())
+        self.online.load(Ordering::Acquire) && self.handle.as_ref().is_some_and(|h| !h.is_closed())
     }
     pub fn sync(&mut self, state: State) {
         if state != self.last
@@ -206,6 +241,7 @@ fn gestures_and_icons() {
     let (tx, rx) = mpsc::channel();
     let mut t = Item {
         state: State::default(),
+        online: Arc::default(),
         tx,
     };
     t.scroll(120, ksni::Orientation::Vertical);
@@ -220,4 +256,22 @@ fn gestures_and_icons() {
     t.state.prefs.icon = Icon::Speaker;
     t.state.mute = [true, true];
     assert!(t.icon_name().contains("muted"));
+}
+
+#[test]
+fn desktop_watcher_loss_keeps_the_service_alive_and_reopens_the_mixer() {
+    use ksni::Tray as _;
+    let (tx, rx) = mpsc::channel();
+    let t = Item {
+        state: State::default(),
+        tx,
+        online: Arc::default(),
+    };
+    t.watcher_online();
+    assert!(t.online.load(Ordering::Acquire));
+    assert!(t.watcher_offline(ksni::OfflineReason::No));
+    assert!(!t.online.load(Ordering::Acquire));
+    assert_eq!(rx.try_recv().unwrap(), Action::Open);
+    t.watcher_online();
+    assert!(t.online.load(Ordering::Acquire));
 }

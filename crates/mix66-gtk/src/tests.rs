@@ -1,0 +1,109 @@
+use super::*;
+use mix66_core::{Backend, Simulator, commit};
+
+#[test]
+fn gain_steps_match_device_resolution() {
+    for n in -800..=120 {
+        let db = gain(n as f64 / 10.);
+        assert_eq!((db * 2.).fract(), 0.);
+        assert!((-80.0..=12.).contains(&db));
+    }
+}
+
+fn collect<T: IsA<gtk::Widget>>(root: &gtk::Widget, result: &mut Vec<T>) {
+    if let Some(s) = root.downcast_ref::<T>() {
+        result.push(s.clone())
+    }
+    let mut child = root.first_child();
+    while let Some(w) = child {
+        collect(&w, result);
+        child = w.next_sibling()
+    }
+}
+
+#[test]
+#[ignore = "requires a GTK display, simulator only"]
+fn native_views_and_live_edits() {
+    gtk::init().unwrap();
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(include_str!("style.css"));
+    gtk::style_context_add_provider_for_display(
+        &gdk::Display::default().unwrap(),
+        &provider,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+    let win = gtk::Window::builder()
+        .default_width(1120)
+        .default_height(810)
+        .build();
+    win.add_css_class("mix66");
+    for profile in profiles() {
+        for live in [false, true] {
+            for page in 0..=VOLUME {
+                let mut sim = Simulator::new(profile);
+                let mut model = Mixer::new(sim.state().unwrap());
+                model.state.meters = sim.meters().unwrap();
+                let (tx, rx) = mpsc::channel();
+                let mut widgets = Widgets::default();
+                let routes = Routes::new();
+                let mut view = View {
+                    tx: &tx,
+                    sim: true,
+                    prefs: Settings::default(),
+                    live,
+                    page,
+                    bus: 0,
+                    routes: &routes,
+                    widgets: &mut widgets,
+                    auto: None,
+                };
+                let body = column(10);
+                view.build(&body, Some(&model));
+                widgets.refresh(&model);
+                assert!(rx.try_recv().is_err(), "Rendering must not submit edits");
+                if page == 0 || page == 3 {
+                    let mut all: Vec<gtk::Scale> = vec![];
+                    collect(body.upcast_ref(), &mut all);
+                    let fader = all.iter().find(|s| s.adjustment().lower() == -80.).unwrap();
+                    assert_eq!(fader.is_sensitive(), live);
+                    if live {
+                        fader.set_value(-14.3);
+                        let Event::Edit(edit) = rx.try_recv().unwrap() else {
+                            panic!("Expected live edit")
+                        };
+                        let after = commit(&mut sim, &model, edit).unwrap();
+                        assert_eq!(after.state.mix[0][0], -14.5);
+                        assert_eq!(after.state.routes, model.state.routes);
+                    }
+                }
+                if page == 7 {
+                    let mut all: Vec<gtk::DropDown> = vec![];
+                    collect(body.upcast_ref(), &mut all);
+                    let source = all.last().unwrap();
+                    assert_eq!(source.is_sensitive(), live);
+                    if live {
+                        source.set_selected(if source.selected() == 0 { 1 } else { 0 });
+                        let Event::Route(i, src) = rx.try_recv().unwrap() else {
+                            panic!("Source changes must be staged")
+                        };
+                        assert_eq!(i, profile.meters() - 1);
+                        assert_ne!(model.state.routes[i], src);
+                        assert!(rx.try_recv().is_err());
+                    }
+                }
+                if page == 0 {
+                    let master = &widgets.outputs[0].1;
+                    assert_eq!(master.is_sensitive(), live);
+                    if live {
+                        master.set_value(-31.);
+                        assert!(matches!(
+                            rx.try_recv(),
+                            Ok(Event::Edit(Edit::Monitors(-31)))
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    win.close();
+}

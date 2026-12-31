@@ -1,0 +1,12 @@
+[package]
+name = "mix66-gtk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+mix66-core.workspace = true
+gtk = { package = "gtk4", version = "0.10", features = ["v4_12"] }
+mix66-desktop.workspace = true

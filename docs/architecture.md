@@ -18,11 +18,20 @@ type, count, permissions, ranges and source names. No PCM stream is opened.
 changes in memory. Its deterministic synthetic amplitudes exercise routing,
 pad, mixing and the meter display. They do not emulate analogue circuitry.
 
-[Session](../crates/mix66-gui/src/session.rs) owns the backend on a worker
+[Session](../crates/mix66-desktop/src/session.rs) owns the backend on a worker
 thread. The GUI and worker exchange a single command and its resulting
 snapshot under a mutex and condition variable. The worker samples meters
 every 40 ms while idle and checks external changes every 500 ms. It retries
 lost connections after two seconds. Meters follow analogue outputs, digital outputs, mixer slots and USB capture channels.
+
+## Desktop frontends
+
+The egui and GTK binaries use one implementation of session management,
+tray actions, translations, settings and recovery. Each process has its own
+worker. GTK signals enqueue events on the main thread. Only the worker
+owns the backend. Meter refreshes update existing widgets with callbacks
+guarded against accidental writes. The GTK routing preview remains local
+until the user confirms it. A new session generation clears stale previews.
 
 ## Device profiles
 

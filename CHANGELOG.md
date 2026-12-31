@@ -6,6 +6,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Native GTK 4 desktop frontend with a dedicated tray, isolated preferences,
+  shared mixer controls, all eight pages and simulator profiles.
+- Shared desktop library for both Rust frontends.
+
 - Live matrix and direct monitoring sends, monitor routing on the Monitors tab,
   and common keyboard shortcuts for tabs and settings.
 

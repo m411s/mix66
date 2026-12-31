@@ -4,7 +4,11 @@ Mix 6i6 reads USB model identifiers, mixer settings, routing and numeric
 peak levels locally. Live edits can persist on the hardware. The app opens
 no audio capture stream and saves no recordings.
 
-Preferences live in `$XDG_CONFIG_HOME/mix66-rust` (normally
+The GTK frontend uses `$XDG_CONFIG_HOME/mix66-gtk` and the optional login entry
+`autostart/io.github.m411s.mix66-gtk.desktop`. All storage rules below apply
+separately to that directory.
+
+The egui preferences live in `$XDG_CONFIG_HOME/mix66-rust` (normally
 `~/.config/mix66-rust`). In the absence of Rust preferences the app reads
 language, theme, monitor link and icon defaults from `mix66/settings.json`. It never edits
 that file. The optional startup permission is stored as a boolean in a local

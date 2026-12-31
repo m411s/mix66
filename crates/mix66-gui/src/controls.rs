@@ -625,6 +625,7 @@ fn output_strip(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::SettingsUi;
     use mix66_core::{Backend, Simulator};
     #[test]
     fn rendering_all_views_never_submits_an_edit() {

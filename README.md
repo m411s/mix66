@@ -1,6 +1,6 @@
 # Mix 6i6
 
-A Linux mixer for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust and egui.
+A Linux mixer for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust. Choose egui or GTK 4.
 
 ![Mixer running with synthetic signals](docs/simulator.png)
 
@@ -33,10 +33,26 @@ The mixer includes direct monitoring, live matrix levels, staged routing,
 peak meters and a Linux tray. In **Settings** choose German or English
 and a system, dark or light appearance. See [desktop controls](docs/usage.md#desktop).
 
+## GTK 4
+
+![Native GTK mixer with simulated channels](docs/gtk-simulator.png)
+
+The additional [GTK frontend](crates/mix66-gtk) uses the same mixer, simulator
+and hardware worker. Install GTK 4.12 or newer with development files and
+pkg-config for the GTK build or full workspace checks. See [setup](docs/deployment.md#gtk-4).
+
+```sh
+cargo run -p mix66-gtk --locked -- --simulate
+cargo run -p mix66-gtk --locked
+```
+
+The default `cargo run` still launches egui. GTK has separate startup permissions,
+preferences, login entry, tray icon and recovery files.
+
 ## Development
 
 The [core](crates/mix66-core) owns the mixer model, simulation and ALSA access.
-The [GUI](crates/mix66-gui) renders the same controls for both backends.
+The [desktop library](crates/mix66-desktop) supports [egui](crates/mix66-gui) and [GTK](crates/mix66-gtk).
 See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) and
 [changelog](CHANGELOG.md).
 
