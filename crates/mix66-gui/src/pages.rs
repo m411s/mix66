@@ -271,9 +271,9 @@ impl Draft {
                             } else {
                                 self.source(ui, m, dest, live);
                             }
-                            for j in 2 * b..2 * b + 2 {
-                                let old = s.mix[i][j];
-                                let mut v = old;
+                            for (j, mut v) in
+                                s.mix[i].iter().copied().enumerate().skip(2 * b).take(2)
+                            {
                                 if ui
                                     .add_enabled(
                                         live && !self.routes.contains_key(&dest),
