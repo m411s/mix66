@@ -50,9 +50,9 @@ fn config() -> PathBuf {
 }
 pub fn data() -> PathBuf {
     config().join(if crate::gtk() {
-        "mix66-gtk"
+        "scarlett-rs"
     } else {
-        "mix66-rust"
+        "scarlett-rs-egui"
     })
 }
 pub fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -63,9 +63,9 @@ pub fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 fn entry() -> PathBuf {
     config().join(if crate::gtk() {
-        "autostart/io.github.m411s.mix66-gtk.desktop"
+        "autostart/io.github.m411s.ScarlettRs.desktop"
     } else {
-        "autostart/io.github.m411s.mix66-rust.desktop"
+        "autostart/io.github.m411s.ScarlettRsEgui.desktop"
     })
 }
 pub fn enabled() -> bool {
@@ -89,9 +89,9 @@ fn desktop(exe: &Path) -> io::Result<String> {
         }
         quoted.push(c);
     }
-    let frontend = if crate::gtk() { "GTK" } else { "Rust" };
+    let frontend = if crate::gtk() { "GTK" } else { "egui" };
     Ok(format!(
-        "[Desktop Entry]\nType=Application\nName=Mix 6i6 ({frontend})\nExec=\"{quoted}\" --tray\nIcon=audio-card\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+        "[Desktop Entry]\nType=Application\nName=scarlett-rs ({frontend})\nExec=\"{quoted}\" --tray\nIcon=audio-card\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
     ))
 }
 pub fn autostart(on: bool) -> io::Result<()> {
@@ -105,7 +105,7 @@ pub fn autostart(on: bool) -> io::Result<()> {
 }
 
 fn shared() -> PathBuf {
-    config().join("mix66-shared")
+    config().join("scarlett-shared")
 }
 pub fn control_lock() -> io::Result<fs::File> {
     lock_in(&shared())
@@ -182,7 +182,7 @@ impl Settings {
         let mut prefs: Self = fs::read(if local {
             path
         } else {
-            config().join("mix66/settings.json")
+            config().join("scarlett-py/settings.json")
         })
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
@@ -197,7 +197,7 @@ impl Settings {
 }
 #[test]
 fn controller_lock_excludes_other_handles_and_releases_on_drop() {
-    let dir = env::temp_dir().join(format!("mix66-lock-{}", std::process::id()));
+    let dir = env::temp_dir().join(format!("scarlett-rs-lock-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let guard = lock_in(&dir).unwrap();
     assert_eq!(lock_in(&dir).unwrap_err().kind(), io::ErrorKind::WouldBlock);
@@ -264,7 +264,7 @@ impl StartupControl {
 
 #[test]
 fn startup_permission_is_explicit_persistent_and_device_specific() {
-    let dir = std::env::temp_dir().join(format!("mix66-controls-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("scarlett-rs-controls-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let path = dir.join("first.json");
     let mut pref = StartupControl::load(path.clone());

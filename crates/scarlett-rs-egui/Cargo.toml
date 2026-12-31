@@ -1,16 +1,12 @@
 [package]
-name = "mix66-gui"
+name = "scarlett-rs-egui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false
 
-[[bin]]
-name = "mix66"
-path = "src/main.rs"
-
 [dependencies]
-mix66-core.workspace = true
+scarlett-rs-core.workspace = true
 eframe.workspace = true
-mix66-desktop.workspace = true
+scarlett-rs-desktop.workspace = true

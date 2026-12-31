@@ -1,4 +1,4 @@
-use mix66_core::{Backend, Edit, Mixer, Profile, Result, Simulator, commit, connect};
+use scarlett_rs_core::{Backend, Edit, Mixer, Profile, Result, Simulator, commit, connect};
 use std::{
     sync::{Arc, Condvar, Mutex},
     thread,
@@ -175,7 +175,7 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
                 reconciled.state.gain.clone_from(&observed.gain);
                 reconciled.state.pad.clone_from(&observed.pad);
                 reconciled.state.mode.clone_from(&observed.mode);
-                if !mixer.outputs.contains(&mix66_core::Listen::Solo) {
+                if !mixer.outputs.contains(&scarlett_rs_core::Listen::Solo) {
                     reconciled.state.mute.clone_from(&observed.mute);
                 }
                 if reconciled.effective().same_controls(&observed) {
@@ -209,7 +209,7 @@ fn run(shared: &Shared, sim: Option<&'static Profile>) -> Result<()> {
 
 #[test]
 fn automatic_control_is_startup_only_and_checks_the_snapshot() {
-    use mix66_core::{Change, Snapshot};
+    use scarlett_rs_core::{Change, Snapshot};
     struct Device(Simulator, usize);
     impl Backend for Device {
         fn state(&mut self) -> Result<Snapshot> {

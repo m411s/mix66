@@ -1,7 +1,7 @@
 use crate::design;
 use crate::i18n::tr;
 use crate::{Color32, egui, meter};
-use mix66_core::{Edit, Listen, Mixer, bus_name, dbfs};
+use scarlett_rs_core::{Edit, Listen, Mixer, bus_name, dbfs};
 
 fn listen(ui: &mut egui::Ui, muted: bool, solo: bool) -> Option<Listen> {
     let mut selected = None;
@@ -641,10 +641,10 @@ fn output_strip(
 mod tests {
     use super::*;
     use crate::settings::SettingsUi;
-    use mix66_core::{Backend, Simulator};
+    use scarlett_rs_core::{Backend, Simulator};
     #[test]
     fn rendering_all_views_never_submits_an_edit() {
-        for profile in mix66_core::profiles() {
+        for profile in scarlett_rs_core::profiles() {
             let mut sim = Simulator::new(profile);
             let model = Mixer::new(sim.state().unwrap());
             let mut draft = crate::pages::Draft::default();

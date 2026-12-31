@@ -1,11 +1,11 @@
 mod controls;
 mod design;
 use eframe::egui::{self, Color32, RichText};
-use mix66_core::{Edit, dbfs, default_profile, profile, profiles};
+use scarlett_rs_core::{Edit, dbfs, default_profile, profile, profiles};
 use session::{Command, Shared};
 use std::time::Duration;
 mod desktop;
-use mix66_desktop::{i18n, session, tray};
+use scarlett_rs_desktop::{i18n, session, tray};
 use settings::SettingsUi;
 mod pages;
 mod settings;
@@ -128,7 +128,7 @@ impl App {
         let Some(m) = session.mixer.clone() else {
             egui::CentralPanel::default().show(ctx, |ui| {
                 design::apply(ui);
-                ui.heading("Mix 6i6");
+                ui.heading("scarlett-rs");
                 ui.label(tr(&session.message));
                 ui.label(tr("Connecting…"));
                 self.prefs.show(ui, &mut self.start, self.sim);
@@ -188,7 +188,7 @@ impl App {
                 design::apply(ui);
                 ui.horizontal_wrapped(|ui| {
                     design::brand(ui);
-                    ui.label(RichText::new("Mix 6i6").size(24.).strong());
+                    ui.label(RichText::new("scarlett-rs").size(24.).strong());
                     ui.add_space(10.);
                     if self.sim {
                         egui::ComboBox::from_id_salt("model")
@@ -400,14 +400,16 @@ fn main() -> eframe::Result {
             "--tray" => hidden = true,
             "--probe" => probe = true,
             _ => {
-                eprintln!("Usage: mix66 [--simulate [PROFILE]] [--probe] [--tray] | --profiles");
+                eprintln!(
+                    "Usage: scarlett-rs-egui [--simulate [PROFILE]] [--probe] [--tray] | --profiles"
+                );
                 std::process::exit(2)
             }
         }
     }
     let sim = simulation.is_some();
     if probe {
-        match mix66_core::probe(simulation) {
+        match scarlett_rs_core::probe(simulation) {
             Ok(d) => println!("{d}"),
             Err(e) => {
                 eprintln!("{e}");

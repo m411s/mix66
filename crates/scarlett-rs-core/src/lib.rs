@@ -1,4 +1,4 @@
-//! Mixer model and device access for Mix 6i6.
+//! Mixer model and device access for scarlett-rs.
 mod profile;
 pub use profile::*;
 mod mixer;

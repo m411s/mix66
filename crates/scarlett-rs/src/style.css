@@ -1,0 +1,54 @@
+.scarlett-rs { background-color:mix(@theme_bg_color,#40618b,0.055); }
+.scarlett-rs > box {padding:16px 19px;}
+.scarlett-rs .brand {font-size:20px; font-weight:800;}
+.scarlett-rs .logo {color:#101a27;background:#36dbb4;padding:4px 6px;border-radius:8px;font-weight:bold;}
+.scarlett-rs .tag,.scarlett-rs .heading {font-weight:600;}
+.scarlett-rs .sub {opacity:0.8;font-size:12px;}
+.scarlett-rs .numeric {font-family:monospace;font-weight:600;font-size:13px;}
+.scarlett-rs .warning {color:mix(currentColor,#e6a726,0.68);font-weight:bold;}
+.scarlett-rs .accent {color:mix(currentColor,#10ad90,0.75);font-weight:bold;}
+.scarlett-rs button {padding:4px 10px;min-height:23px;border-radius:7px;}
+.scarlett-rs .nav {border-bottom:1px solid alpha(currentColor,0.15);}
+.scarlett-rs .nav button {background:none;border:none;box-shadow:none;border-radius:0;font-weight:600;padding:5px 10px;border-bottom:3px solid transparent;}
+.scarlett-rs .nav button:hover {background:alpha(currentColor,0.08);}
+.scarlett-rs button.chosen,.scarlett-rs button.chosen:disabled {background:#126858;color:white;opacity:1;}
+.scarlett-rs .nav button.chosen {background:alpha(#14967f,0.15);border-bottom-color:#18bb98;color:inherit;}
+.scarlett-rs .panel,.scarlett-rs .strip {border:1px solid alpha(currentColor,0.12);background:alpha(currentColor,0.055);border-radius:12px;padding:14px;}
+.scarlett-rs .strip {min-width:133px;padding:8px 10px;border-top:3px solid #28bc9e;}
+.scarlett-rs .strip.out {border-top-color:#ed7385;}
+.scarlett-rs .strip.usb {border-top-color:#a48cee;}
+.scarlett-rs .strip.digital {border-top-color:#589ee1;}
+.scarlett-rs .heading {border-left:4px solid #28bc9e;padding-left:9px;font-size:15px;}
+.scarlett-rs .out .heading {border-color:#ed7385;}
+.scarlett-rs .usb .heading {border-color:#a48cee;}
+.scarlett-rs .digital .heading {border-color:#589ee1;}
+.scarlett-rs .category {font-size:11px;font-weight:800;letter-spacing:1px;}
+.scarlett-rs .input .category,.scarlett-rs .input .heading {color:mix(currentColor,#09b78f,0.65);}
+.scarlett-rs .out .category,.scarlett-rs .out .heading {color:mix(currentColor,#f35370,0.68);}
+.scarlett-rs .usb .category,.scarlett-rs .usb .heading {color:mix(currentColor,#9981ec,0.66);}
+.scarlett-rs .digital .category,.scarlett-rs .digital .heading {color:mix(currentColor,#589ee1,0.65);}
+.scarlett-rs .channel {font-size:19px;font-weight:700;}
+.scarlett-rs .strip button {padding:3px 7px;}
+.scarlett-rs button.flat {padding:1px 6px;}
+.scarlett-rs button.muted {background:#be324e;color:white;}
+.scarlett-rs button.solo {background:#ffd54e;color:#202020;}
+.scarlett-rs button.dimmed {box-shadow:inset 0 0 0 1px #dd566a;}
+.scarlett-rs scale highlight {background:#13967f;}
+.scarlett-rs scale.fader {padding:10px 7px;}
+.scarlett-rs scale.fader trough {min-width:6px;background:alpha(currentColor,0.17);}
+.scarlett-rs scale.fader highlight {background:transparent;}
+.scarlett-rs scale.fader slider {min-height:30px;min-width:26px;border-radius:5px;background-image:linear-gradient(to bottom,#dce6f2 45%,#354457 46%,#354457 54%,#dce6f2 55%);border:1px solid #7e8a99;}
+.scarlett-rs scale.fader:hover slider {border-color:#19bb98;}
+.scarlett-rs.dark {background:#131821;color:#eaf0f9;}
+.scarlett-rs.light {background:#f1f5fa;color:#172133;}
+.scarlett-rs.dark .panel, .scarlett-rs.dark .strip {background:#202631;}
+.scarlett-rs.light .panel, .scarlett-rs.light .strip {background:white;}
+.scarlett-rs.dark .strip button:not(.muted):not(.solo), .scarlett-rs.dark .panel button:not(.chosen):not(.muted):not(.solo) {background:#313a49;color:#eaf0f9;}
+.scarlett-rs.dark .strip button:hover:not(.muted):not(.solo) {background:#424e61;}
+.scarlett-rs.light .input .category,.scarlett-rs.light .input .heading {color:#006959;}
+.scarlett-rs.light .out .category,.scarlett-rs.light .out .heading {color:#b6344b;}
+.scarlett-rs.light .usb .category,.scarlett-rs.light .usb .heading {color:#6444b0;}
+.scarlett-rs.light .digital .category,.scarlett-rs.light .digital .heading {color:#245788;}
+.scarlett-rs scale.horizontal slider,.scarlett-rs switch slider {background:#d8e1ee;border:1px solid #76859a;}
+.scarlett-rs scale.horizontal trough {background:alpha(currentColor,0.18);min-height:5px;border:none;}
+.scarlett-rs switch:checked {background:#148471;}

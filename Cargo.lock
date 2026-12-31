@@ -1768,38 +1768,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mix66-core"
-version = "0.2.0"
-
-[[package]]
-name = "mix66-desktop"
-version = "0.2.0"
-dependencies = [
- "ksni",
- "mix66-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mix66-gtk"
-version = "0.2.0"
-dependencies = [
- "gtk4",
- "mix66-core",
- "mix66-desktop",
-]
-
-[[package]]
-name = "mix66-gui"
-version = "0.2.0"
-dependencies = [
- "eframe",
- "mix66-core",
- "mix66-desktop",
-]
-
-[[package]]
 name = "moxcms"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2524,6 +2492,38 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "scarlett-rs"
+version = "0.2.0"
+dependencies = [
+ "gtk4",
+ "scarlett-rs-core",
+ "scarlett-rs-desktop",
+]
+
+[[package]]
+name = "scarlett-rs-core"
+version = "0.2.0"
+
+[[package]]
+name = "scarlett-rs-desktop"
+version = "0.2.0"
+dependencies = [
+ "ksni",
+ "scarlett-rs-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "scarlett-rs-egui"
+version = "0.2.0"
+dependencies = [
+ "eframe",
+ "scarlett-rs-core",
+ "scarlett-rs-desktop",
+]
 
 [[package]]
 name = "scoped-tls"

@@ -1,6 +1,6 @@
 use crate::design::{self, Section};
 use crate::egui;
-pub use mix66_desktop::settings::*;
+pub use scarlett_rs_desktop::settings::*;
 pub trait SettingsUi {
     fn apply(self, ctx: &egui::Context);
     fn show(&mut self, ui: &mut egui::Ui, start: &mut bool, sim: bool);

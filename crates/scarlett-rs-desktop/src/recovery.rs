@@ -1,7 +1,7 @@
 //! Reconstruct logical faders only when their masked values still match ALSA.
 //! Loading a record never enables writes or restores levels on the device.
 use crate::settings;
-use mix66_core::{Change, Listen, Mixer, Snapshot};
+use scarlett_rs_core::{Change, Listen, Mixer, Snapshot};
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::Path};
 
@@ -131,7 +131,7 @@ pub fn save(path: Option<&Path>, m: &Mixer) -> io::Result<()> {
 
 #[test]
 fn restore_only_matching_isolation() {
-    use mix66_core::{Backend, Edit, Simulator};
+    use scarlett_rs_core::{Backend, Edit, Simulator};
     let mut sim = Simulator::default();
     let m = Mixer::new(sim.state().unwrap())
         .edited(Edit::InputListen(0, 2, Listen::Mute))

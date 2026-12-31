@@ -1,5 +1,5 @@
 [package]
-name = "mix66-core"
+name = "scarlett-rs-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

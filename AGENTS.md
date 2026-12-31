@@ -1,7 +1,7 @@
 # Working on scarlett-rs
 
-Use English for code and documentation. Keep device access in mix66-core
-and desktop code in mix66-gui. Preserve read-only startup and probe behaviour.
+Use English for code and documentation. Keep device access in scarlett-rs-core
+and desktop code in scarlett-rs-egui. Preserve read-only startup and probe behaviour.
 Keep hardware tests separate from the default test suite. Do not commit
 local device dumps or identifiers unique to a unit.
 

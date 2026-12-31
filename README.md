@@ -3,7 +3,7 @@
 A Linux mixer for the Focusrite Scarlett 6i6 (2nd Gen), built with Rust and GTK 4. An alternative egui frontend is available.
 
 GTK 4 is the primary Linux frontend. See [scarlett-py](https://github.com/m411s/scarlett-py) for the Python edition.
-The installed application, Cargo packages and configuration paths retain their existing Mix 6i6 names for compatibility.
+The GTK executable is `scarlett-rs`. The alternative egui executable is `scarlett-rs-egui`.
 
 ![Mixer running with synthetic signals](docs/gtk-simulator.png)
 
@@ -40,13 +40,13 @@ and a system, dark or light appearance. See [desktop controls](docs/usage.md#des
 
 ![egui mixer with simulated channels](docs/simulator.png)
 
-The [egui frontend](crates/mix66-gui) uses the same mixer, simulator
+The [egui frontend](crates/scarlett-rs-egui) uses the same mixer, simulator
 and hardware worker. Install GTK 4.12 or newer with development files and
 pkg-config for the GTK build or full workspace checks. See [setup](docs/deployment.md#gtk-4).
 
 ```sh
-cargo run -p mix66-gui --locked -- --simulate
-cargo run -p mix66-gui --locked
+cargo run -p scarlett-rs-egui --locked -- --simulate
+cargo run -p scarlett-rs-egui --locked
 ```
 
 The default `cargo run` launches GTK 4. Each frontend has separate startup permissions,
@@ -54,8 +54,8 @@ preferences, login entry, tray icon and recovery files.
 
 ## Development
 
-The [core](crates/mix66-core) owns the mixer model, simulation and ALSA access.
-The [desktop library](crates/mix66-desktop) supports [egui](crates/mix66-gui) and [GTK](crates/mix66-gtk).
+The [core](crates/scarlett-rs-core) owns the mixer model, simulation and ALSA access.
+The [desktop library](crates/scarlett-rs-desktop) supports [egui](crates/scarlett-rs-egui) and [GTK](crates/scarlett-rs).
 See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) and
 [changelog](CHANGELOG.md).
 

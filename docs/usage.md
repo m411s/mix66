@@ -1,6 +1,6 @@
-# Using Mix 6i6
+# Using scarlett-rs
 
-GTK 4 is the default Linux application. For egui, add `-p mix66-gui` after `cargo run`.
+GTK 4 is the default Linux application. For egui, add `-p scarlett-rs-egui` after `cargo run`.
 Both frontends remember the last hardware tab. Settings and monitor volume open
 in separate windows. Use **Settings → Diagnostics** or `--probe` for a read-only
 summary of sync, meter count, output routing, gain and mute.

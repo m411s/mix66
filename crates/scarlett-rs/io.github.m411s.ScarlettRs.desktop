@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Mix 6i6 (GTK)
+Name=scarlett-rs (GTK)
 Comment=Control Scarlett monitor mixes
 Comment[de]=Scarlett-Monitormischungen steuern
-Exec=mix66-gtk
+Exec=scarlett-rs
 Icon=audio-card
 Terminal=false
 Categories=AudioVideo;Audio;Mixer;
@@ -12,4 +12,4 @@ Actions=Simulate;
 [Desktop Action Simulate]
 Name=Open simulator
 Name[de]=Simulator öffnen
-Exec=mix66-gtk --simulate
+Exec=scarlett-rs --simulate
