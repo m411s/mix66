@@ -42,32 +42,32 @@ impl ksni::Tray for Item {
     fn id(&self) -> String {
         if crate::gtk() {
             return if self.state.sim {
-                "mix66-gtk-sim"
+                "scarlett-rs-sim"
             } else {
-                "mix66-gtk"
+                "scarlett-rs"
             }
             .into();
         }
         if self.state.sim {
-            "mix66-simulator"
+            "scarlett-rs-simulator"
         } else {
-            "mix66-rust"
+            "scarlett-rs-egui"
         }
         .into()
     }
     fn title(&self) -> String {
         if crate::gtk() {
             return if self.state.sim {
-                "Mix 6i6 · GTK Simulator"
+                "scarlett-rs · GTK Simulator"
             } else {
-                "Mix 6i6 · GTK"
+                "scarlett-rs · GTK"
             }
             .into();
         }
         if self.state.sim {
-            "Mix 6i6 · Simulator"
+            "scarlett-rs · egui Simulator"
         } else {
-            "Mix 6i6 · Rust"
+            "scarlett-rs · egui"
         }
         .into()
     }

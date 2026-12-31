@@ -1,5 +1,5 @@
 use super::*;
-use mix66_core::{Backend, Simulator, commit};
+use scarlett_rs_core::{Backend, Simulator, commit};
 
 #[test]
 fn gain_steps_match_device_resolution() {
@@ -52,7 +52,7 @@ fn native_views_and_live_edits() {
         .default_width(1120)
         .default_height(810)
         .build();
-    win.add_css_class("mix66");
+    win.add_css_class("scarlett-rs");
     for profile in profiles() {
         for live in [false, true] {
             for page in 0..=VOLUME {

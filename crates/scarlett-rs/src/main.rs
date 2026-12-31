@@ -4,10 +4,10 @@ use gtk::{
     gdk, glib,
     prelude::*,
 };
-use mix66_core::{
+use scarlett_rs_core::{
     Edit, Listen, Mixer, Profile, bus_name, dbfs, default_profile, profile, profiles,
 };
-use mix66_desktop::{
+use scarlett_rs_desktop::{
     i18n::{self, tr},
     session::{self, Command, Shared},
     settings::{self, Icon, Lang, Settings, Theme},
@@ -161,7 +161,7 @@ impl App {
                             .default_width(620)
                             .default_height(if p == VOLUME { 165 } else { 700 })
                             .build();
-                        window.add_css_class("mix66");
+                        window.add_css_class("scarlett-rs");
                         Auxiliary {
                             window,
                             widgets: Widgets::default(),
@@ -226,7 +226,7 @@ impl App {
             }
             Confirm(r, g) => {
                 if self.generation == g && self.routes == r && self.live {
-                    self.command(Command::Edit(mix66_core::Edit::Routes(
+                    self.command(Command::Edit(scarlett_rs_core::Edit::Routes(
                         r.into_iter().collect(),
                     )));
                     if self
@@ -418,7 +418,7 @@ impl App {
                         panel.append(&info);
                         content.append(&panel);
                         side.widgets.readouts.push(Box::new(move |m| {
-                            let t = mix66_core::diagnostics(&m.effective());
+                            let t = scarlett_rs_core::diagnostics(&m.effective());
                             if t != info.text() {
                                 info.set_label(&t)
                             }
@@ -503,14 +503,14 @@ fn start(app: &gtk::Application, sim: Option<&'static Profile>, hidden: bool) {
     let win = gtk::ApplicationWindow::builder()
         .application(app)
         .title(if sim.is_some() {
-            "Mix 6i6 · GTK · Simulator"
+            "scarlett-rs · GTK · Simulator"
         } else {
-            "Mix 6i6 · GTK"
+            "scarlett-rs · GTK"
         })
         .default_width(1120)
         .default_height(810)
         .build();
-    win.add_css_class("mix66");
+    win.add_css_class("scarlett-rs");
     palette(&win, prefs.theme);
     let root = column(6);
     let main = column(10);
@@ -578,7 +578,7 @@ fn start(app: &gtk::Application, sim: Option<&'static Profile>, hidden: bool) {
     });
 }
 fn main() {
-    mix66_desktop::init_gtk();
+    scarlett_rs_desktop::init_gtk();
     let mut args = std::env::args().skip(1).peekable();
     let (mut sim, mut hidden) = (None, false);
     let mut probe = false;
@@ -604,7 +604,7 @@ fn main() {
                 return;
             }
             "--help" => {
-                println!("mix66-gtk [--simulate [PROFILE]] [--tray] [--profiles] [--probe]");
+                println!("scarlett-rs [--simulate [PROFILE]] [--tray] [--profiles] [--probe]");
                 return;
             }
             _ => {
@@ -614,7 +614,7 @@ fn main() {
         }
     }
     if probe {
-        match mix66_core::probe(sim) {
+        match scarlett_rs_core::probe(sim) {
             Ok(d) => println!("{d}"),
             Err(e) => {
                 eprintln!("{e}");
@@ -625,9 +625,9 @@ fn main() {
     }
     let app = gtk::Application::builder()
         .application_id(if sim.is_some() {
-            "io.github.m411s.Mix66Gtk.Simulator"
+            "io.github.m411s.ScarlettRs.Simulator"
         } else {
-            "io.github.m411s.Mix66Gtk"
+            "io.github.m411s.ScarlettRs"
         })
         .build();
     app.connect_activate(move |a| start(a, sim, hidden));

@@ -6,7 +6,7 @@ use crate::{
     settings,
     tray::{Action, State},
 };
-use mix66_core::{Edit, Mixer};
+use scarlett_rs_core::{Edit, Mixer};
 use std::{cell::RefCell, rc::Rc, time::Duration};
 pub struct Window(pub Rc<RefCell<App>>);
 impl eframe::App for Window {
@@ -93,7 +93,7 @@ impl eframe::App for Window {
                                     crate::design::Section::Digital,
                                     tr("Diagnostics"),
                                     |ui| {
-                                        ui.monospace(mix66_core::diagnostics(&m.effective()));
+                                        ui.monospace(scarlett_rs_core::diagnostics(&m.effective()));
                                     },
                                 );
                             }
@@ -311,7 +311,7 @@ pub fn run(app: App) -> eframe::Result {
         };
         let instance = app.clone();
         eframe::run_native(
-            "Mix 6i6 • Rust",
+            "scarlett-rs · egui",
             options,
             Box::new(move |cc| {
                 instance.borrow().prefs.apply(&cc.egui_ctx);
@@ -325,7 +325,7 @@ pub fn run(app: App) -> eframe::Result {
 }
 #[test]
 fn wheel_keeps_balance_at_both_limits() {
-    use mix66_core::{Backend, Simulator};
+    use scarlett_rs_core::{Backend, Simulator};
     let mut m = Mixer::new(Simulator::default().state().unwrap());
     m.state.gain[..2].copy_from_slice(&[-127, -120]);
     for (delta, left, right) in [(-1, -127, -120), (1, -126, -119), (120, -7, 0), (1, -7, 0)] {

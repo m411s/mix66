@@ -1,6 +1,6 @@
 use crate::design::{self, Section::*};
 use crate::{channel, controls::preamp, egui, i18n::tr};
-use mix66_core::{Edit, Mixer, bus_name, dbfs};
+use scarlett_rs_core::{Edit, Mixer, bus_name, dbfs};
 use std::collections::BTreeMap;
 
 #[derive(Default)]
@@ -431,7 +431,7 @@ pub fn levels(ui: &mut egui::Ui, m: &Mixer) {
 
 #[test]
 fn live_send_leaves_preview_and_other_mix_untouched() {
-    use mix66_core::{Backend, Simulator, commit};
+    use scarlett_rs_core::{Backend, Simulator, commit};
     let mut sim = Simulator::default();
     let m = Mixer::new(sim.state().unwrap());
     let mut draft = Draft::default();

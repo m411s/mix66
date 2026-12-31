@@ -330,7 +330,7 @@ impl View<'_> {
     pub fn build(&mut self, root: &gtk::Box, model: Option<&Mixer>) {
         let head = row(10);
         head.append(&brand());
-        head.append(&label("Mix 6i6", "brand"));
+        head.append(&label("scarlett-rs", "brand"));
         if self.page == VOLUME
             && self.live
             && let Some(m) = model

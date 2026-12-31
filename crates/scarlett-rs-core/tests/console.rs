@@ -1,4 +1,4 @@
-use mix66_core::{Backend, Change, Edit, Listen::*, Mixer, Simulator, Snapshot, commit};
+use scarlett_rs_core::{Backend, Change, Edit, Listen::*, Mixer, Simulator, Snapshot, commit};
 fn setup() -> (Simulator, Mixer) {
     let mut device = Simulator::default();
     let mixer = Mixer::new(device.state().unwrap());
@@ -288,7 +288,7 @@ fn grouping_digital_strips_never_changes_the_device() {
 
 #[test]
 fn linked_monitor_drags_match_python_on_all_profiles() {
-    for profile in mix66_core::profiles() {
+    for profile in scarlett_rs_core::profiles() {
         let mut device = Simulator::new(profile);
         let mut m = Mixer::new(device.state().unwrap());
         edit(&mut device, &mut m, Edit::Output(0, -23));

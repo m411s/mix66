@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Use `scarlett-rs` for GTK and `scarlett-rs-egui` for the alternative frontend.
+
 - Renamed the repository to `scarlett-rs` and retained existing installation and settings paths.
 
 - Made GTK 4 the default Linux frontend and retained the egui package.

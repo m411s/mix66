@@ -1,4 +1,4 @@
-use mix66_core::{
+use scarlett_rs_core::{
     Backend, Change, Edit, Listen, Mixer, Simulator, commit, hardware_profile, profile, profiles,
 };
 #[test]
