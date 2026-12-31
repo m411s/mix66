@@ -15,8 +15,8 @@ impl Simulator {
         s.sync = "Simulated".into();
         s.gain.fill(-18);
         let range = p.mix_range();
-        for i in 0..range.start {
-            s.routes[i] = format!("Mix {}", bus_name(i % p.buses));
+        for (i, route) in s.routes[..range.start].iter_mut().enumerate() {
+            *route = format!("Mix {}", bus_name(i % p.buses));
         }
         let physical = p.sources.iter().filter(|name| {
             *name != "Off" && !name.starts_with("PCM ") && !name.starts_with("Mix ")
@@ -31,9 +31,9 @@ impl Simulator {
             .enumerate()
         {
             s.routes[range.start + i] = source;
-            for j in 0..p.buses {
+            for (j, gain) in s.mix[i].iter_mut().enumerate() {
                 if i < 2 || j % 2 == i % 2 {
-                    s.mix[i][j] = -6.;
+                    *gain = -6.;
                 }
             }
         }
