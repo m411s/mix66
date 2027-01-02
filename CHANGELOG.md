@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Use the interface icon for the app and three faders for the tray in GTK and egui.
+
 ## 0.3.1
 
 - Select analogue output pairs independently, including OUT 3 + 4 and the 18i8 simulator’s OUT 5 + 6. Each linked strip shares a fader, Mute and Solo.

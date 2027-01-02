@@ -65,32 +65,28 @@ pub fn apply(ui: &mut Ui) {
         w.corner_radius = 6.into();
     }
 }
+pub fn app_icon() -> egui::IconData {
+    eframe::icon_data::from_png_bytes(include_bytes!("../../../packaging/scarlett-rs.png"))
+        .expect("embedded app icon")
+}
 pub fn brand(ui: &mut Ui) {
-    let (r, _) = ui.allocate_exact_size(vec2(34., 34.), egui::Sense::hover());
-    ui.painter().rect_filled(
-        r,
-        9.,
-        if graphite(ui) {
-            Color::from_gray(201)
-        } else {
-            Color::from_rgb(214, 23, 48)
-        },
-    );
-    for (n, y) in [12., 21., 15.].into_iter().enumerate() {
-        let x = r.left() + 9. + 8. * n as f32;
-        let ink = if graphite(ui) {
-            Color::from_gray(30)
-        } else {
-            Color::WHITE
-        };
-        ui.painter()
-            .vline(x, r.top() + 7.0..=r.bottom() - 7., (1.6, ink));
-        ui.painter().rect_filled(
-            egui::Rect::from_center_size(pos2(x, r.top() + y), vec2(5., 7.)),
-            1.,
-            ink,
+    let texture = ui
+        .ctx()
+        .data_mut(|data| data.get_temp::<egui::TextureHandle>(egui::Id::new("app-icon")));
+    let texture = texture.unwrap_or_else(|| {
+        let icon = app_icon();
+        let image = egui::ColorImage::from_rgba_unmultiplied(
+            [icon.width as usize, icon.height as usize],
+            &icon.rgba,
         );
-    }
+        let handle = ui
+            .ctx()
+            .load_texture("app-icon", image, egui::TextureOptions::LINEAR);
+        ui.ctx()
+            .data_mut(|data| data.insert_temp(egui::Id::new("app-icon"), handle.clone()));
+        handle
+    });
+    ui.image((texture.id(), vec2(34., 34.)));
 }
 pub fn tab(ui: &mut Ui, name: &str, current: bool) -> bool {
     let color = if current { accent(ui) } else { quiet(ui) };
