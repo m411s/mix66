@@ -12,4 +12,4 @@ repository = "https://github.com/m411s/scarlett-rs"
 [workspace.dependencies]
 scarlett-rs-desktop = { path = "crates/scarlett-rs-desktop" }
 scarlett-rs-core = { path = "crates/scarlett-rs-core" }
-eframe = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
