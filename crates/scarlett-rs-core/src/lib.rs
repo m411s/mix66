@@ -69,6 +69,10 @@ impl Snapshot {
 pub fn connect() -> Result<impl Backend> {
     linux::Scarlett::open()
 }
+#[cfg(not(target_os = "linux"))]
+pub fn connect() -> Result<Simulator> {
+    Err("Hardware access requires Linux".into())
+}
 pub fn dbfs(v: u16) -> f32 {
     20. * (f32::from(v) / 4095.).log10()
 }

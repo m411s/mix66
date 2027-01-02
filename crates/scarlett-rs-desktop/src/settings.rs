@@ -50,6 +50,14 @@ pub struct Settings {
     pub sync_display: bool,
 }
 fn config() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    if let Some(path) = env::var_os("APPDATA") {
+        return PathBuf::from(path);
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(home) = env::var_os("HOME") {
+        return PathBuf::from(home).join("Library/Application Support");
+    }
     env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())

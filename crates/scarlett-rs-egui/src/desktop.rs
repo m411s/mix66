@@ -37,9 +37,11 @@ impl eframe::App for Window {
                     ));
                 }
                 if ui.button(tr("Keep open")).clicked() {
+                    eprintln!("egui: quit cancelled");
                     app.closing = false;
                 }
                 if ui.button(tr("Quit")).clicked() {
+                    eprintln!("egui: quit confirmed");
                     app.exit = true;
                 }
             });
@@ -172,12 +174,15 @@ impl App {
     }
     fn request_close(&mut self, quit: bool) {
         if !quit {
+            eprintln!("egui: hiding window in tray");
+            self.closing = false;
             self.confirm = false;
             self.compact = false;
             self.preferences = false;
             self.hidden = true;
             return;
         }
+        eprintln!("egui: window closed without a tray host");
         let s = self.shared.0.lock().unwrap();
         if !self.draft.is_empty() || (!self.sim && s.mixer.as_ref().is_some_and(Mixer::isolated)) {
             self.closing = true;
@@ -259,11 +264,12 @@ impl App {
             Some(Action::Settings) => self.show(ctx, 7, false),
             Some(Action::Hide) if self.tray.available() => self.request_close(false),
             Some(Action::Quit) => {
-                // Let the hidden tray finish its D-Bus Event reply before shutdown.
-                if ctx.is_none() {
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                self.request_close(true)
+                eprintln!("egui: quit requested from tray, awaiting confirmation");
+                self.compact = false;
+                self.preferences = false;
+                self.confirm = false;
+                self.closing = true;
+                self.show(ctx, 1, false);
             }
             Some(Action::Start) if !self.sim => {
                 self.start = !self.start;
@@ -319,6 +325,10 @@ pub fn run(app: App) -> eframe::Result {
             }),
         )?;
         if !app.borrow().hidden {
+            if !app.borrow().exit {
+                eprintln!("egui: event loop returned without a close request");
+                std::process::exit(1);
+            }
             return Ok(());
         }
     }

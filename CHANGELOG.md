@@ -4,6 +4,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- Confirm egui tray exits, report shutdown reasons and restart crashed UI sessions with bounded retries.
+- Build Linux ZIP, DEB and AppImage artifacts and simulator-only Windows ZIP and universal macOS DMG artifacts with checksums.
+
 ### Changed
 
 - Default to Scarlett Red and offer Graphite in GTK and egui. Optional display sharing now includes the colour scheme.

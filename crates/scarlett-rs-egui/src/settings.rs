@@ -59,6 +59,16 @@ impl SettingsUi for Settings {
                 );
             },
         );
+        if !cfg!(target_os = "linux") {
+            design::caption(
+                ui,
+                l.text(
+                    "Simulator only. Hardware access requires Linux.",
+                    "Nur Simulator. Gerätesteuerung erfordert Linux.",
+                ),
+            );
+            return;
+        }
         design::panel(
             ui,
             Section::Usb,
