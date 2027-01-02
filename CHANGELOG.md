@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.3.2
 
 - Use the interface icon for the app and three faders for the tray in GTK and egui.
 
