@@ -2,12 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
-
-- Show a single fader for linked monitor outputs while retaining separate meters, mute and solo controls.
-
 ## 0.3.0
 
+- Require zip 9.0.5 or later in the 9.x series for desktop updates to address five security advisories.
+- Show a single fader for linked monitor outputs while retaining separate meters, mute and solo controls.
 - Add optional four-hour GitHub release checks, manual checks from settings
   and the Linux tray, release notes, verified upgrades and explicit restart.
 - Store the automatic check preference separately for each frontend.
