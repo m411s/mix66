@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Default to Scarlett Red and offer Graphite in GTK and egui. Optional display sharing now includes the colour scheme.
+
 - Use `scarlett-rs` for GTK and `scarlett-rs-egui` for the alternative frontend.
 
 - Renamed the repository to `scarlett-rs` and retained existing installation and settings paths.

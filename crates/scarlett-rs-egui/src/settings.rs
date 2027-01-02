@@ -8,6 +8,7 @@ pub trait SettingsUi {
 impl SettingsUi for Settings {
     fn apply(self, ctx: &egui::Context) {
         use egui::ThemePreference::*;
+        design::set_scheme(ctx, self.scheme);
         ctx.set_theme(match self.theme {
             Theme::Dark => Dark,
             Theme::Light => Light,
@@ -21,7 +22,7 @@ impl SettingsUi for Settings {
         ui.heading(l.text("Settings", "Einstellungen"));
         ui.checkbox(
             &mut self.sync_display,
-            crate::i18n::tr("Share language, theme and tray icon"),
+            crate::i18n::tr("Share language, theme, colour scheme and tray icon"),
         );
         ui.add_space(9.);
         design::panel(
@@ -44,6 +45,16 @@ impl SettingsUi for Settings {
                         (Theme::System, "System"),
                         (Theme::Dark, l.text("Dark", "Dunkel")),
                         (Theme::Light, l.text("Light", "Hell")),
+                    ],
+                );
+                ui.separator();
+                choice(
+                    ui,
+                    l.text("Colour scheme", "Farbschema"),
+                    &mut self.scheme,
+                    &[
+                        (Scheme::Scarlett, "Scarlett Red"),
+                        (Scheme::Graphite, "Graphite"),
                     ],
                 );
             },

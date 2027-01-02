@@ -34,7 +34,7 @@ in simulation or pass a profile ID after `--simulate`.
 
 The mixer includes direct monitoring, live matrix levels, staged routing,
 peak meters and a Linux tray. In **Settings** choose German or English
-and a system, dark or light appearance. See [desktop controls](docs/usage.md#desktop).
+and a system, dark or light appearance. Choose Scarlett Red (default) or Graphite independently. See [desktop controls](docs/usage.md#desktop).
 
 ## Alternative egui frontend
 

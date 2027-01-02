@@ -10,7 +10,7 @@ use scarlett_rs_core::{
 use scarlett_rs_desktop::{
     i18n::{self, tr},
     session::{self, Command, Shared},
-    settings::{self, Icon, Lang, Settings, Theme},
+    settings::{self, Icon, Lang, Scheme, Settings, Theme},
     tray::{Action, State, Tray},
 };
 use std::{
@@ -252,7 +252,7 @@ impl App {
                     Ok(()) => {
                         self.prefs = p;
                         theme(p.theme);
-                        palette(&self.win, p.theme);
+                        palette(&self.win, p);
                         i18n::set(p.language)
                     }
                     Err(e) => self.error = e.to_string(),
@@ -319,7 +319,7 @@ impl App {
             self.poll = Instant::now();
             if self.prefs.pull() {
                 theme(self.prefs.theme);
-                palette(&self.win, self.prefs.theme);
+                palette(&self.win, self.prefs);
                 i18n::set(self.prefs.language);
                 self.dirty = true;
             }
@@ -398,7 +398,7 @@ impl App {
                 let prefs = i == 0;
                 let title = tr(if prefs { "Settings" } else { "Monitor volume" });
                 aux.window.set_title(Some(title));
-                palette(&aux.window, self.prefs.theme);
+                palette(&aux.window, self.prefs);
                 aux.widgets = Widgets::default();
                 let mut side = View {
                     page: SETTINGS + i,
@@ -407,7 +407,7 @@ impl App {
                 };
                 let content = column(12);
                 let head = row(10);
-                head.append(&brand());
+                head.append(&brand(self.prefs.scheme));
                 head.append(&label(title, "brand"));
                 content.append(&head);
                 if prefs {
@@ -511,7 +511,7 @@ fn start(app: &gtk::Application, sim: Option<&'static Profile>, hidden: bool) {
         .default_height(810)
         .build();
     win.add_css_class("scarlett-rs");
-    palette(&win, prefs.theme);
+    palette(&win, prefs);
     let root = column(6);
     let main = column(10);
     main.set_vexpand(true);
