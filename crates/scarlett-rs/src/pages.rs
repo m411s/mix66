@@ -231,9 +231,11 @@ impl View<'_> {
                 let r = row(10);
                 r.append(&tag(&format!("OUT {}   {}", i + 1, ["L", "R"][i]), 10));
                 r.append(&self.source(m, i));
-                let (level, _) = self.level(m, i, false);
-                r.append(&level);
-                r.append(&numeric(&level));
+                if !self.prefs.monitor_link {
+                    let (level, _) = self.level(m, i, false);
+                    r.append(&level);
+                    r.append(&numeric(&level));
+                }
                 r.append(&self.listen(m, i, true));
                 card.append(&r);
             }
@@ -256,11 +258,13 @@ impl View<'_> {
                 top.append(&spacer());
                 top.append(&self.listen(m, i, true));
                 card.append(&top);
-                let controls = row(6);
-                let (s, _) = self.level(m, i, false);
-                controls.append(&s);
-                controls.append(&numeric(&s));
-                card.append(&controls);
+                if first != 0 || !self.prefs.monitor_link {
+                    let controls = row(6);
+                    let (s, _) = self.level(m, i, false);
+                    controls.append(&s);
+                    controls.append(&numeric(&s));
+                    card.append(&controls);
+                }
                 card.append(&self.line(Signal::Slot(i)));
                 r.append(&card);
             }

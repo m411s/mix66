@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- Show a single fader for linked monitor outputs while retaining separate meters, mute and solo controls.
+
 ## 0.3.0
 
 - Add optional four-hour GitHub release checks, manual checks from settings
