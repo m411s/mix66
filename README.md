@@ -44,6 +44,9 @@ The mixer includes direct monitoring, live matrix levels, staged routing,
 peak meters and a Linux tray. In **Settings** choose German or English
 and a system, dark or light appearance. Choose Scarlett Red (default) or Graphite independently. See [desktop controls](docs/usage.md#desktop).
 
+Both frontends support [GitHub updates](docs/deployment.md#github-updates-in-030)
+with optional background checks, release notes and verified downloads.
+
 ## Alternative egui frontend
 
 ![egui mixer with simulated channels](docs/simulator.png)

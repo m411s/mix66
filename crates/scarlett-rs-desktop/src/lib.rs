@@ -4,6 +4,7 @@ mod recovery;
 pub mod session;
 pub mod settings;
 pub mod tray;
+pub mod updates;
 
 use std::sync::OnceLock;
 static GTK: OnceLock<bool> = OnceLock::new();

@@ -63,6 +63,7 @@ fn native_views_and_live_edits() {
                 let mut widgets = Widgets::default();
                 let routes = Routes::new();
                 let mut view = View {
+                    update: false,
                     tx: &tx,
                     sim: true,
                     prefs: Settings::default(),
@@ -75,6 +76,9 @@ fn native_views_and_live_edits() {
                 };
                 let body = column(10);
                 view.build(&body, Some(&model));
+                if page == SETTINGS {
+                    body.append(&update_panel(&Updates::default(), &tx));
+                }
                 widgets.refresh(&model);
                 assert!(rx.try_recv().is_err(), "Rendering must not submit edits");
                 if page == 0 || page == 3 {

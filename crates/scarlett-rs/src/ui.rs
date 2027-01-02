@@ -267,6 +267,7 @@ impl Widgets {
 pub struct View<'a> {
     pub tx: &'a Tx,
     pub prefs: Settings,
+    pub update: bool,
     pub sim: bool,
     pub live: bool,
     pub auto: Option<bool>,
@@ -399,7 +400,11 @@ impl View<'_> {
             head.append(&spacer());
         }
         let prefs = choice(
-            "Settings",
+            if self.update {
+                "Update available"
+            } else {
+                "Settings"
+            },
             self.page == SETTINGS,
             self.tx,
             Event::Page(SETTINGS),
@@ -483,4 +488,43 @@ impl View<'_> {
         }
         root.append(&ribbon(&foot));
     }
+}
+
+pub fn update_panel(u: &Updates, tx: &Tx) -> gtk::Box {
+    use updates::Action::*;
+    let pane = panel("Updates", "usb");
+    let info = label(&u.summary(), "sub");
+    info.set_wrap(true);
+    info.set_xalign(0.);
+    pane.append(&info);
+    pane.append(&check(
+        "Check automatically",
+        u.automatic,
+        tx,
+        Event::Update(Automatic(!u.automatic)),
+    ));
+    let actions = row(6);
+    let button = btn("Check for updates", tx, Event::Update(Check));
+    button.set_sensitive(!u.busy() && !u.ready);
+    actions.append(&button);
+    if !u.busy() {
+        if u.available() && !u.external {
+            actions.append(&btn(u.install_label(), tx, Event::Update(Install)));
+        }
+        if u.ready || u.external {
+            actions.append(&btn("Restart now", tx, Event::Update(Restart)));
+        }
+    }
+    pane.append(&actions);
+    if !u.notes().is_empty() {
+        let expander = gtk::Expander::new(Some(tr("Release notes")));
+        let body = label(u.notes(), "sub");
+        body.set_wrap(true);
+        body.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        body.set_max_width_chars(62);
+        body.set_selectable(true);
+        expander.set_child(Some(&body));
+        pane.append(&expander);
+    }
+    pane
 }

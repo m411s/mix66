@@ -12,6 +12,7 @@ use scarlett_rs_desktop::{
     session::{self, Command, Shared},
     settings::{self, Icon, Lang, Scheme, Settings, Theme},
     tray::{Action, State, Tray},
+    updates::{self, Updates},
 };
 use std::{
     cell::Cell,
@@ -53,6 +54,7 @@ enum Event {
     Reload,
     Select(&'static Profile),
     Pref(Settings),
+    Update(updates::Action),
     Auto(bool),
     Login(bool),
     Close,
@@ -74,6 +76,7 @@ struct App {
     status: gtk::Label,
     shared: Shared,
     tray: Tray,
+    updates: Updates,
     sim: bool,
     tx: Tx,
     rx: Receiver<Event>,
@@ -247,6 +250,15 @@ impl App {
                 }
             }
             Select(p) => self.command(Command::Select(p)),
+            Update(a) => {
+                let blocked = !self.routes.is_empty() || self.modal.get() || {
+                    let s = self.shared.0.lock().unwrap();
+                    s.pending.is_some()
+                        || (!self.sim && s.mixer.as_ref().is_some_and(Mixer::isolated))
+                };
+                self.updates.act(a, blocked);
+                self.dirty = true;
+            }
             Pref(mut p) => {
                 match p.update(self.prefs) {
                     Ok(()) => {
@@ -297,6 +309,10 @@ impl App {
     fn tray_action(&mut self, a: Action) {
         match a {
             Action::Open => self.win.present(),
+            Action::Updates => {
+                self.handle(Event::Page(SETTINGS));
+                self.handle(Event::Update(updates::Action::Check));
+            }
             Action::Settings => self.handle(Event::Page(SETTINGS)),
             Action::Hide => self.handle(Event::Close),
             Action::Quit => self.handle(Event::Quit),
@@ -315,6 +331,7 @@ impl App {
         }
     }
     fn tick(&mut self) {
+        self.dirty |= self.updates.poll();
         if self.poll.elapsed() >= Duration::from_millis(500) {
             self.poll = Instant::now();
             if self.prefs.pull() {
@@ -352,6 +369,7 @@ impl App {
         }
         self.last = m;
         let mut state = State {
+            update: self.updates.available(),
             prefs: self.prefs,
             sim: self.sim,
             start: settings::enabled(),
@@ -379,6 +397,7 @@ impl App {
                 self.main.remove(&w)
             }
             let mut view = View {
+                update: self.updates.available(),
                 tx: &self.tx,
                 prefs: self.prefs,
                 sim: self.sim,
@@ -411,6 +430,7 @@ impl App {
                 head.append(&label(title, "brand"));
                 content.append(&head);
                 if prefs {
+                    content.append(&update_panel(&self.updates, &self.tx));
                     side.settings(&content);
                     if let Some(m) = &self.last {
                         let panel = panel("Diagnostics", "digital");
@@ -560,6 +580,7 @@ fn start(app: &gtk::Application, sim: Option<&'static Profile>, hidden: bool) {
         rx,
         prefs,
         page: if sim { 0 } else { settings::last_tab() },
+        updates: Updates::default(),
         aux: [None, None],
         poll: Instant::now(),
         bus: 0,
@@ -597,6 +618,10 @@ fn main() {
             }
             "--probe" => probe = true,
             "--tray" => hidden = true,
+            "--version" => {
+                println!("scarlett-rs {}", updates::VERSION);
+                return;
+            }
             "--profiles" => {
                 for p in profiles() {
                     println!("{}  {}", p.id, p.name)

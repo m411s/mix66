@@ -157,6 +157,14 @@ impl ksni::Tray for Item {
             check(mute, Action::Mute, s.mute == [true, true]),
             MenuItem::Separator,
             button(l.text("Settings", "Einstellungen"), Action::Settings),
+            button(
+                if s.update {
+                    l.text("Update available", "Update verfügbar")
+                } else {
+                    l.text("Check for updates", "Nach Updates suchen")
+                },
+                Action::Updates,
+            ),
         ];
         if !s.sim {
             menu.push(check(
