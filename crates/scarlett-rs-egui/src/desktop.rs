@@ -326,6 +326,8 @@ pub fn run(app: App) -> eframe::Result {
         let options = eframe::NativeOptions {
             run_and_return: true,
             viewport: egui::ViewportBuilder::default()
+                .with_app_id("io.github.m411s.ScarlettRsEgui")
+                .with_icon(crate::design::app_icon())
                 .with_inner_size(size)
                 .with_min_inner_size(min),
             ..Default::default()

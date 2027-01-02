@@ -155,40 +155,14 @@ fn ribbon(row: &gtk::Box) -> gtk::ScrolledWindow {
         .propagate_natural_height(true)
         .build()
 }
-pub fn brand(scheme: Scheme) -> gtk::DrawingArea {
-    let icon = gtk::DrawingArea::builder()
-        .content_width(34)
-        .content_height(34)
+pub fn brand() -> gtk::Image {
+    let bytes = gtk::glib::Bytes::from_static(include_bytes!("../../../packaging/scarlett-rs.png"));
+    let texture = gtk::gdk::Texture::from_bytes(&bytes).expect("embedded app icon");
+    gtk::Image::builder()
+        .paintable(&texture)
+        .pixel_size(34)
         .valign(gtk::Align::Center)
-        .build();
-    icon.set_draw_func(move |_, c, _, _| {
-        use std::f64::consts::FRAC_PI_2 as q;
-        if scheme == Scheme::Scarlett {
-            c.set_source_rgb(0.84, 0.09, 0.19);
-        } else {
-            c.set_source_rgb(0.77, 0.79, 0.81);
-        }
-        for (x, y, a) in [
-            (25., 9., -q),
-            (25., 25., 0.),
-            (9., 25., q),
-            (9., 9., 2. * q),
-        ] {
-            c.arc(x, y, 9., a, a + q);
-        }
-        let _ = c.fill();
-        if scheme == Scheme::Scarlett {
-            c.set_source_rgb(1., 1., 1.);
-        } else {
-            c.set_source_rgb(0.12, 0.13, 0.14);
-        }
-        for (x, y) in [(9., 12.), (17., 21.), (25., 15.)] {
-            c.rectangle(x - 1., 7., 2., 20.);
-            c.rectangle(x - 3., y - 3., 6., 7.);
-        }
-        let _ = c.fill();
-    });
-    icon
+        .build()
 }
 pub enum Signal {
     Slot(usize),
@@ -346,7 +320,7 @@ impl View<'_> {
     }
     pub fn build(&mut self, root: &gtk::Box, model: Option<&Mixer>) {
         let head = row(10);
-        head.append(&brand(self.prefs.scheme));
+        head.append(&brand());
         head.append(&label("scarlett-rs", "brand"));
         if self.page == VOLUME
             && self.live

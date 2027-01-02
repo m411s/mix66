@@ -431,7 +431,7 @@ impl App {
                 };
                 let content = column(12);
                 let head = row(10);
-                head.append(&brand(self.prefs.scheme));
+                head.append(&brand());
                 head.append(&label(title, "brand"));
                 content.append(&head);
                 if prefs {
@@ -527,6 +527,7 @@ fn start(app: &gtk::Application, sim: Option<&'static Profile>, hidden: bool) {
     );
     let win = gtk::ApplicationWindow::builder()
         .application(app)
+        .icon_name("scarlett-rs")
         .title(if sim.is_some() {
             "scarlett-rs · GTK · Simulator"
         } else {

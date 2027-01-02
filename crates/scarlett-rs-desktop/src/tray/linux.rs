@@ -87,23 +87,13 @@ impl ksni::Tray for Item {
         if self.state.prefs.icon == Icon::Speaker {
             return vec![];
         }
-        let mut data = Vec::with_capacity(4096);
-        for y in 0i32..32 {
-            for x in 0i32..32 {
-                let rail = [(9, 13), (16, 20), (23, 12)].iter().any(|&(a, b)| {
-                    (x - a).abs() <= 1 && (7..25).contains(&y)
-                        || (x - a).abs() <= 3 && (y - b).abs() <= 2
-                });
-                let inside = (x - x.clamp(7, 24)).pow(2) + (y - y.clamp(9, 22)).pow(2) <= 36;
-                data.extend(if rail {
-                    [255, 255, 255, 255]
-                } else if inside && !white {
-                    [255, 211, 46, 72]
-                } else {
-                    [0; 4]
-                });
-            }
-        }
+        // StatusNotifierItem expects straight alpha, network-order ARGB.
+        let pixels: &[u8; 4096] = if white {
+            include_bytes!("../../../../packaging/tray-white.argb")
+        } else {
+            include_bytes!("../../../../packaging/tray.argb")
+        };
+        let data = pixels.to_vec();
         vec![ksni::Icon {
             width: 32,
             height: 32,

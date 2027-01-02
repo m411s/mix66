@@ -110,7 +110,7 @@ fn desktop(exe: &Path) -> io::Result<String> {
     }
     let frontend = if crate::gtk() { "GTK" } else { "egui" };
     Ok(format!(
-        "[Desktop Entry]\nType=Application\nName=scarlett-rs ({frontend})\nExec=\"{quoted}\" --tray\nIcon=audio-card\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+        "[Desktop Entry]\nType=Application\nName=scarlett-rs ({frontend})\nExec=\"{quoted}\" --tray\nIcon=scarlett-rs\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
     ))
 }
 pub fn autostart(on: bool) -> io::Result<()> {
