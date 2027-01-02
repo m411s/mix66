@@ -39,13 +39,13 @@ fn meter(ui: &mut egui::Ui, raw: Option<u16>) {
             egui::vec2((step - 2.).max(1.), 14.),
         );
         let color = if n as f32 >= fill * 40. {
-            design::tone(ui, 0x394454, 0xdce3eb)
+            design::tone(ui, 0x3c3d40, 0xdcdcdf)
         } else if n >= 38 {
             Color32::LIGHT_RED
         } else if n >= 32 {
             Color32::GOLD
         } else {
-            design::tone(ui, 0x43dfb3, 0x009879)
+            design::tone(ui, 0x73c291, 0x288553)
         };
         ui.painter().rect_filled(bar, 1., color);
     }
@@ -179,9 +179,9 @@ impl App {
                 egui::Frame::central_panel(&ctx.style())
                     .inner_margin(20.)
                     .fill(if ctx.style().visuals.dark_mode {
-                        Color32::from_rgb(18, 23, 31)
+                        Color32::from_rgb(23, 23, 25)
                     } else {
-                        Color32::from_rgb(240, 244, 249)
+                        Color32::from_rgb(244, 244, 246)
                     }),
             )
             .show(ctx, |ui| {
@@ -216,7 +216,7 @@ impl App {
                         if self.sim {
                             ui.colored_label(design::tone(ui, 0xffcf71, 0x885400), "SIMULATOR");
                         } else if live {
-                            ui.colored_label(design::teal(ui), "LIVE");
+                            ui.colored_label(design::accent(ui), "LIVE");
                             if ui
                                 .add_enabled(!m.isolated(), egui::Button::new(tr("Lock")))
                                 .on_hover_text(tr(

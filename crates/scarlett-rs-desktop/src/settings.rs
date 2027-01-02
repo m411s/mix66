@@ -22,6 +22,13 @@ pub enum Theme {
 }
 #[derive(Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Debug)]
 #[serde(rename_all = "lowercase")]
+pub enum Scheme {
+    #[default]
+    Scarlett,
+    Graphite,
+}
+#[derive(Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Debug)]
+#[serde(rename_all = "lowercase")]
 pub enum Lang {
     #[default]
     De,
@@ -37,6 +44,7 @@ impl Lang {
 pub struct Settings {
     pub language: Lang,
     pub theme: Theme,
+    pub scheme: Scheme,
     pub icon: Icon,
     pub monitor_link: bool,
     pub sync_display: bool,
@@ -134,6 +142,8 @@ pub fn remember(i: usize) -> io::Result<()> {
 struct Appearance {
     language: Lang,
     theme: Theme,
+    #[serde(default)]
+    scheme: Scheme,
     icon: Icon,
 }
 impl Settings {
@@ -147,13 +157,14 @@ impl Settings {
         let Ok(Appearance {
             language,
             theme,
+            scheme,
             icon,
         }) = serde_json::from_slice(&bytes)
         else {
             return false;
         };
         let old = *self;
-        (self.language, self.theme, self.icon) = (language, theme, icon);
+        (self.language, self.theme, self.scheme, self.icon) = (language, theme, scheme, icon);
         old != *self
     }
     pub fn update(&mut self, old: Self) -> io::Result<()> {
@@ -162,13 +173,15 @@ impl Settings {
             self.pull();
         } else if self.sync_display
             && (!old.sync_display
-                || (self.language, self.theme, self.icon) != (old.language, old.theme, old.icon))
+                || (self.language, self.theme, self.scheme, self.icon)
+                    != (old.language, old.theme, old.scheme, old.icon))
         {
             write(
                 &path,
                 &serde_json::to_vec(&Appearance {
                     language: self.language,
                     theme: self.theme,
+                    scheme: self.scheme,
                     icon: self.icon,
                 })?,
             )?;
@@ -211,14 +224,19 @@ fn appearance_excludes_device_preferences() {
     let bytes = serde_json::to_value(Appearance {
         language: Lang::De,
         theme: Theme::Light,
+        scheme: Scheme::Graphite,
         icon: Icon::White,
     })
     .unwrap();
     assert_eq!(
         bytes,
-        serde_json::json!({"language":"de","theme":"light","icon":"white"})
+        serde_json::json!({"language":"de","theme":"light","scheme":"graphite","icon":"white"})
     );
     let old: Settings = serde_json::from_str(r#"{"monitor_link":true}"#).unwrap();
+    assert_eq!(old.scheme, Scheme::Scarlett);
+    let shared: Appearance =
+        serde_json::from_str(r#"{"language":"de","theme":"light","icon":"white"}"#).unwrap();
+    assert_eq!(shared.scheme, Scheme::Scarlett);
     assert!(old.monitor_link && !old.sync_display);
 }
 #[test]
@@ -226,6 +244,7 @@ fn settings_and_desktop_entry() {
     let prefs = Settings {
         language: Lang::En,
         theme: Theme::Dark,
+        scheme: Scheme::Graphite,
         icon: Icon::Speaker,
         monitor_link: true,
         sync_display: false,

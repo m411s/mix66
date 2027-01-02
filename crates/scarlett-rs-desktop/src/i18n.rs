@@ -13,7 +13,9 @@ pub fn tr(s: &str) -> &str {
         "Another mixer is writing or using mute/solo." => {
             "Eine andere App schreibt gerade oder verwendet Mute/Solo."
         }
-        "Share language, theme and tray icon" => "Sprache, Design und Tray-Symbol teilen",
+        "Share language, theme, colour scheme and tray icon" => {
+            "Sprache, Design, Farbschema und Tray-Symbol teilen"
+        }
         "Diagnostics" => "Diagnose",
         "PLAYBACK" => "WIEDERGABE",
         "Group USB / S/PDIF" => "USB / S/PDIF gruppieren",

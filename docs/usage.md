@@ -127,6 +127,9 @@ The peak marker in the meters holds for 0.85 seconds.
 
 Use **Settings** for German or English, system/light/dark appearance
 and red, white or system speaker tray icons. Changes save immediately.
+Under **Colour scheme**, select **Scarlett Red** (default) or **Graphite**.
+The scheme changes accents independently of the theme and tray icon.
+Level meters, mute and solo retain their signal colours.
 On a StatusNotifier desktop, closing the window hides it. Choose **Quit**
 from the tray to exit. Without a tray, closing the window exits the app.
 
@@ -142,7 +145,7 @@ from the tray to exit. Without a tray, closing the window exits the app.
 
 ## Running multiple frontends
 
-Enable **Share language, theme and tray icon** in each participating app.
+Enable **Share language, theme, colour scheme and tray icon** in each participating app.
 The first app seeds the shared preferences. Others adopt them on opt-in.
 Monitor linking, device access, startup and last tab remain local.
 

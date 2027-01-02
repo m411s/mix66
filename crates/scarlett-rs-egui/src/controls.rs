@@ -375,13 +375,13 @@ fn vertical_meter(ui: &mut egui::Ui, raw: u16) {
     for i in 0..60 {
         let y = rect.bottom() - step * (i + 1) as f32;
         let color = if level <= (i - 60) as f32 {
-            design::tone(ui, 0x394454, 0xdce3eb)
+            design::tone(ui, 0x3c3d40, 0xdcdcdf)
         } else if i >= 57 {
             Color32::from_rgb(255, 92, 110)
         } else if i >= 48 {
             Color32::from_rgb(255, 194, 85)
         } else {
-            design::tone(ui, 0x43dfb3, 0x009879)
+            design::tone(ui, 0x73c291, 0x288553)
         };
         p.rect_filled(
             egui::Rect::from_min_size(
@@ -423,11 +423,11 @@ fn input_strip(
                 .inner_margin(10.)
                 .show(ui, |ui| {
                     let (color, kind) = if name.starts_with("PCM ") {
-                        (design::tone(ui, 0xb7a5ff, 0x6444b0), tr("PLAYBACK"))
+                        (design::quiet(ui), tr("PLAYBACK"))
                     } else if name.starts_with("Analogue ") {
-                        (design::teal(ui), "ANALOG")
+                        (design::quiet(ui), "ANALOG")
                     } else {
-                        (design::tone(ui, 0x8acbff, 0x245788), "DIGITAL")
+                        (design::quiet(ui), "DIGITAL")
                     };
                     let title = if pair.is_some() {
                         format!(
@@ -575,7 +575,7 @@ fn output_strip(
                 .show(ui, |ui| {
                     design::strip(
                         ui,
-                        design::tone(ui, 0xff8b98, 0xb6344b),
+                        design::Section::Output.color(ui),
                         if linked {
                             "MONITOR   /   L+R"
                         } else {

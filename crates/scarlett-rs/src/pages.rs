@@ -347,8 +347,22 @@ impl View<'_> {
             ))
         }
         a.append(&r);
+        let r = row(6);
+        r.append(&tag(l.text("Colour scheme", "Farbschema"), 18));
+        for (scheme, name) in [
+            (Scheme::Scarlett, "Scarlett Red"),
+            (Scheme::Graphite, "Graphite"),
+        ] {
+            r.append(&choice(
+                name,
+                scheme == p.scheme,
+                self.tx,
+                Event::Pref(Settings { scheme, ..p }),
+            ));
+        }
+        a.append(&r);
         a.append(&check(
-            "Share language, theme and tray icon",
+            "Share language, theme, colour scheme and tray icon",
             p.sync_display,
             self.tx,
             Event::Pref(Settings {

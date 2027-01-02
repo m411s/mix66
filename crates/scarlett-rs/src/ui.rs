@@ -22,7 +22,12 @@ pub fn theme(t: Theme) {
         }
     }
 }
-pub fn palette(win: &impl IsA<gtk::Widget>, t: Theme) {
+pub fn palette(win: &impl IsA<gtk::Widget>, prefs: Settings) {
+    let t = prefs.theme;
+    win.remove_css_class("graphite");
+    if prefs.scheme == Scheme::Graphite {
+        win.add_css_class("graphite");
+    }
     win.remove_css_class("dark");
     win.remove_css_class("light");
     match t {
@@ -150,15 +155,19 @@ fn ribbon(row: &gtk::Box) -> gtk::ScrolledWindow {
         .propagate_natural_height(true)
         .build()
 }
-pub fn brand() -> gtk::DrawingArea {
+pub fn brand(scheme: Scheme) -> gtk::DrawingArea {
     let icon = gtk::DrawingArea::builder()
         .content_width(34)
         .content_height(34)
         .valign(gtk::Align::Center)
         .build();
-    icon.set_draw_func(|_, c, _, _| {
+    icon.set_draw_func(move |_, c, _, _| {
         use std::f64::consts::FRAC_PI_2 as q;
-        c.set_source_rgb(0.27, 0.85, 0.71);
+        if scheme == Scheme::Scarlett {
+            c.set_source_rgb(0.84, 0.09, 0.19);
+        } else {
+            c.set_source_rgb(0.77, 0.79, 0.81);
+        }
         for (x, y, a) in [
             (25., 9., -q),
             (25., 25., 0.),
@@ -168,7 +177,11 @@ pub fn brand() -> gtk::DrawingArea {
             c.arc(x, y, 9., a, a + q);
         }
         let _ = c.fill();
-        c.set_source_rgb(0.05, 0.18, 0.17);
+        if scheme == Scheme::Scarlett {
+            c.set_source_rgb(1., 1., 1.);
+        } else {
+            c.set_source_rgb(0.12, 0.13, 0.14);
+        }
         for (x, y) in [(9., 12.), (17., 21.), (25., 15.)] {
             c.rectangle(x - 1., 7., 2., 20.);
             c.rectangle(x - 3., y - 3., 6., 7.);
@@ -280,13 +293,13 @@ impl View<'_> {
             for i in 0..n {
                 let t = i as f64 / n as f64;
                 let (r, g, b) = if level as f64 <= 60. * (t - 1.) {
-                    (0.22, 0.27, 0.34)
+                    (0.235, 0.24, 0.25)
                 } else if t >= 0.95 {
                     (1., 0.27, 0.36)
                 } else if t >= 0.8 {
                     (1., 0.75, 0.24)
                 } else {
-                    (0.19, 0.81, 0.63)
+                    (0.45, 0.76, 0.57)
                 };
                 cr.set_source_rgb(r, g, b);
                 if vertical {
@@ -329,7 +342,7 @@ impl View<'_> {
     }
     pub fn build(&mut self, root: &gtk::Box, model: Option<&Mixer>) {
         let head = row(10);
-        head.append(&brand());
+        head.append(&brand(self.prefs.scheme));
         head.append(&label("scarlett-rs", "brand"));
         if self.page == VOLUME
             && self.live

@@ -10,7 +10,7 @@ separately to that directory.
 
 The egui preferences live in `$XDG_CONFIG_HOME/scarlett-rs-egui` (normally
 `~/.config/scarlett-rs-egui`). In the absence of Rust preferences the app reads
-language, theme, monitor link and icon defaults from `scarlett-py/settings.json`. It never edits
+language, theme, colour scheme, monitor link and icon defaults from `scarlett-py/settings.json`. It never edits
 that file. The optional startup permission is stored as a boolean in a local
 file named with the model and serial number. During isolation the Rust directory can contain a file named
 with the device serial number holding routing, gains, stereo links and
@@ -22,7 +22,7 @@ desktop session bus.
 
 The last hardware tab is stored locally in `tab`. The frontends coordinate
 writes using `$XDG_CONFIG_HOME/scarlett-shared/control.lock`. Optional display
-sharing stores language, theme and icon in `scarlett-shared/appearance.json`.
+sharing stores language, theme, colour scheme and icon in `scarlett-shared/appearance.json`.
 
 The application has no analytics, update service or network client.
 Cargo downloads dependencies during the initial build. Probe output and
