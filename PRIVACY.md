@@ -8,7 +8,12 @@ The GTK frontend uses `$XDG_CONFIG_HOME/scarlett-rs` and the optional login entr
 `autostart/io.github.m411s.ScarlettRs.desktop`. All storage rules below apply
 separately to that directory.
 
-The egui preferences live in `$XDG_CONFIG_HOME/scarlett-rs-egui` (normally
+The egui process reports lifecycle events, process IDs, exit status and
+retry times on standard error. A service manager may retain these messages.
+On Windows and macOS the simulator uses the user AppData roaming directory
+and Library/Application Support respectively.
+
+On Linux the egui preferences live in `$XDG_CONFIG_HOME/scarlett-rs-egui` (normally
 `~/.config/scarlett-rs-egui`). In the absence of Rust preferences the app reads
 language, theme, colour scheme, monitor link and icon defaults from `scarlett-py/settings.json`. It never edits
 that file. The optional startup permission is stored as a boolean in a local

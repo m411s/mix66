@@ -50,10 +50,47 @@ Run `./target/release/scarlett-rs-egui`. This option does not require GTK develo
 
 ## Releases
 
-This prototype runs from source. Before distributing binaries, review
-third-party notices including the bundled egui fonts. Use the workspace
-version and a matching vX.Y.Z tag for releases. Record changes in the
-[changelog](../CHANGELOG.md).
+The **Release packages** workflow builds test artifacts, not public releases.
+Run it manually or on a matching push. A version tag must equal the workspace
+version prefixed with `v`. Download the three platform archives and the
+SHA256SUMS artifact from the same run, extract them together and verify
+with `sha256sum -c SHA256SUMS.txt`.
+
+| Platform | Package | Frontend |
+| --- | --- | --- |
+| Linux x86-64 | ZIP, DEB, AppImage | GTK 4 and egui, ALSA and simulator |
+| Windows x86-64 | ZIP | egui simulator only |
+| macOS Apple Silicon and Intel | Universal DMG | egui simulator only |
+
+Linux packages target Ubuntu 24.04 or a compatible system with GTK 4.12+,
+ALSA and a desktop graphics stack. The AppImage relies on those host libraries.
+Make it executable and run it normally for GTK or pass `--egui` first for
+egui. If FUSE is unavailable, pass `--appimage-extract-and-run` first.
+Use the installed DEB or extracted ZIP for login startup. Extract the Windows
+ZIP before launching the executable. On macOS copy the app to Applications.
+Windows binaries are unsigned. The macOS app is ad hoc signed, not notarized.
+
+To reproduce the Linux packages, install Python 3, curl, squashfs-tools
+and dpkg alongside the build prerequisites. Run
+`cargo build --locked --release --workspace` then `python3 packaging/package.py`.
+The script verifies the pinned AppImage runtime, includes crate and font
+notices and probes the simulator. See the workflow for native Windows and
+macOS commands. Review notices and platform signing before public distribution.
+
+## egui session recovery
+
+Choosing **Quit** in the tray opens a confirmation dialog even when the
+mixer is hidden. **Keep open** cancels. Closing the main window hides it
+when a tray host is available. On Linux, inspect standard error or
+`journalctl --user -u scarlett-rs-egui` for a service of that name.
+
+A small parent process watches the egui UI and starts it again with the
+original arguments on failure. It retries after 2, 4 and 8 seconds, then
+stops. A run of at least two minutes resets the budget. Confirmed exits and
+Unix session termination (HUP, INT, TERM) do not restart the UI. Probes and
+profile listings run directly. Restart uses normal startup permissions and
+does not replay unsaved edits. The guard cannot recover if the entire
+process group is stopped.
 
 ## Control validation
 

@@ -1,5 +1,6 @@
 mod controls;
 mod design;
+mod lifecycle;
 use eframe::egui::{self, Color32, RichText};
 use scarlett_rs_core::{Edit, dbfs, default_profile, profile, profiles};
 use session::{Command, Shared};
@@ -362,7 +363,11 @@ impl App {
 }
 fn main() -> eframe::Result {
     let mut args = std::env::args().skip(1).peekable();
-    let mut simulation = None;
+    let mut simulation = if cfg!(target_os = "linux") {
+        None
+    } else {
+        Some(default_profile())
+    };
     let mut probe = false;
     let mut hidden = false;
     while let Some(arg) = args.next() {
@@ -418,6 +423,7 @@ fn main() -> eframe::Result {
         }
         return Ok(());
     }
+    lifecycle::supervise();
     let shared = session::start(simulation);
     let prefs = settings::Settings::load();
     let start = settings::enabled();
