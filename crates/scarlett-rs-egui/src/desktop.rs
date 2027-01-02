@@ -226,6 +226,8 @@ impl App {
     }
     fn pump(&mut self, ctx: Option<&egui::Context>) {
         self.updates.poll();
+        #[cfg(target_os = "linux")]
+        scarlett_rs_desktop::updates::rollback::healthy();
         if self.poll.elapsed() >= Duration::from_millis(500) {
             self.poll = std::time::Instant::now();
             if self.prefs.pull()

@@ -195,6 +195,10 @@ pub fn update_panel(
                 }
             }
         });
+        #[cfg(target_os = "linux")]
+        if u.can_restore() && ui.button(tr("Restore previous version")).clicked() {
+            u.act(Restore, blocked);
+        }
         if !u.notes().is_empty() {
             ui.collapsing(tr("Release notes"), |ui| {
                 ui.label(u.notes());

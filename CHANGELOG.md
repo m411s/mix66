@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.1
+
+- Journal Linux standalone updates in GTK and egui and check the candidate version before replacing the executable.
+- Restore the last verified backup after interrupted installation, failed startup or a startup timeout. Offer manual recovery under Settings → Updates.
+
 ## 0.3.0
 
 - Require zip 9.0.5 or later in the 9.x series for desktop updates to address five security advisories.

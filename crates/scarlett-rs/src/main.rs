@@ -595,6 +595,8 @@ fn start(app: &gtk::Application, sim: Option<&'static Profile>, hidden: bool) {
     };
     glib::timeout_add_local(Duration::from_millis(32), move || {
         controller.tick();
+        #[cfg(target_os = "linux")]
+        updates::rollback::healthy();
         glib::ControlFlow::Continue
     });
 }
@@ -648,6 +650,8 @@ fn main() {
         }
         return;
     }
+    #[cfg(target_os = "linux")]
+    updates::rollback::startup();
     let app = gtk::Application::builder()
         .application_id(if sim.is_some() {
             "io.github.m411s.ScarlettRs.Simulator"

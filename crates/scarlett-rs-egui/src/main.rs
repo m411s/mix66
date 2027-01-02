@@ -439,6 +439,8 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     lifecycle::supervise();
+    #[cfg(target_os = "linux")]
+    scarlett_rs_desktop::updates::rollback::startup();
     let shared = session::start(simulation);
     let prefs = settings::Settings::load();
     let start = settings::enabled();

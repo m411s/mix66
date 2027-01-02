@@ -516,6 +516,10 @@ pub fn update_panel(u: &Updates, tx: &Tx) -> gtk::Box {
         }
     }
     pane.append(&actions);
+    #[cfg(target_os = "linux")]
+    if u.can_restore() {
+        pane.append(&btn("Restore previous version", tx, Event::Update(Restore)));
+    }
     if !u.notes().is_empty() {
         let expander = gtk::Expander::new(Some(tr("Release notes")));
         let body = label(u.notes(), "sub");
