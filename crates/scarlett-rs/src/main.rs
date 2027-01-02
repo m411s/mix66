@@ -138,7 +138,7 @@ impl App {
             }
             self.dirty |= !matches!(
                 e,
-                Edit::Fader(..) | Edit::Monitors(_) | Edit::Output(..) | Edit::Matrix(..)
+                Edit::Fader(..) | Edit::Monitors(..) | Edit::Output(..) | Edit::Matrix(..)
             );
         } else {
             self.dirty = true;
@@ -195,7 +195,11 @@ impl App {
             Edit(e) => self.command(Command::Edit(e)),
             Output(i, v) => {
                 if let Some(m) = &self.last {
-                    self.command(Command::Edit(m.output_fader(i, v, self.prefs.monitor_link)))
+                    self.command(Command::Edit(m.output_fader(
+                        i,
+                        v,
+                        self.prefs.linked(i / 2 * 2),
+                    )))
                 }
             }
             Route(i, v) => {
@@ -319,11 +323,12 @@ impl App {
             Action::Start => self.handle(Event::Login(!settings::enabled())),
             _ if !self.live => self.arm(),
             Action::Volume => self.handle(Event::Page(VOLUME)),
-            Action::Mute => self.handle(Event::Edit(Edit::MonitorMute)),
+            Action::Mute => self.handle(Event::Edit(Edit::MonitorMute(0))),
             Action::Wheel(d) => {
                 if let Some(m) = &self.last {
                     let gain = &m.state.gain;
                     self.command(Command::Edit(Edit::Monitors(
+                        0,
                         (gain[0].max(gain[1]) + d).clamp(-127, 0),
                     )));
                 }
@@ -446,7 +451,7 @@ impl App {
                         side.widgets.refresh(m);
                     }
                 } else if let Some(m) = &self.last {
-                    content.append(&side.master(m));
+                    content.append(&side.master(m, 0));
                     side.widgets.refresh(m);
                 } else {
                     content.append(&label(tr("Connecting…"), "sub"));

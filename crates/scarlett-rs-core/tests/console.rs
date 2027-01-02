@@ -81,9 +81,9 @@ fn mute_solo_and_hidden_edits() {
 fn monitor_trim_keeps_stereo_offset_and_isolates_per_pair() {
     let (mut d, mut m) = setup();
     edit(&mut d, &mut m, Edit::Output(1, -22));
-    edit(&mut d, &mut m, Edit::Monitors(-10));
+    edit(&mut d, &mut m, Edit::Monitors(0, -10));
     assert_eq!(m.state.gain, [-10, -14, -18, -18]);
-    edit(&mut d, &mut m, Edit::Monitors(-127));
+    edit(&mut d, &mut m, Edit::Monitors(0, -127));
     assert_eq!(m.state.gain, [-123, -127, -18, -18]);
     edit(&mut d, &mut m, Edit::OutputListen(2, Mute));
     edit(&mut d, &mut m, Edit::OutputListen(0, Solo));
@@ -242,9 +242,9 @@ fn monitor_mute_replaces_only_the_first_output_pair_solo() {
         .unwrap()
         .edited(Edit::OutputListen(2, Solo))
         .unwrap();
-    let m = m.edited(Edit::MonitorMute).unwrap();
+    let m = m.edited(Edit::MonitorMute(0)).unwrap();
     assert_eq!(m.effective().mute, [true, true, false, true]);
-    let m = m.edited(Edit::MonitorMute).unwrap();
+    let m = m.edited(Edit::MonitorMute(0)).unwrap();
     assert_eq!(m.effective().mute, [false, false, false, true]);
 }
 
@@ -289,28 +289,38 @@ fn grouping_digital_strips_never_changes_the_device() {
 #[test]
 fn linked_monitor_drags_match_python_on_all_profiles() {
     for profile in scarlett_rs_core::profiles() {
-        let mut device = Simulator::new(profile);
-        let mut m = Mixer::new(device.state().unwrap());
-        edit(&mut device, &mut m, Edit::Output(0, -23));
-        edit(&mut device, &mut m, Edit::Output(1, -27));
-        edit(&mut device, &mut m, Edit::OutputListen(1, Solo));
-        let mut expected = m.effective();
-        for (i, target, pair) in [
-            (0, -33, [-33, -37]),
-            (1, -7, [-3, -7]),
-            (1, 0, [0, -4]),
-            (0, -127, [-123, -127]),
-            (1, -27, [-23, -27]),
-        ] {
-            let change = m.output_fader(i, target, true);
-            edit(&mut device, &mut m, change);
-            expected.gain[..2].copy_from_slice(&pair);
+        for first in (0..profile.outputs).step_by(2) {
+            let mut device = Simulator::new(profile);
+            let mut m = Mixer::new(device.state().unwrap());
+            edit(&mut device, &mut m, Edit::Output(first, -23));
+            edit(&mut device, &mut m, Edit::Output(first + 1, -27));
+            edit(&mut device, &mut m, Edit::OutputListen(first + 1, Solo));
+            let mut expected = m.effective();
+            for (i, target, pair) in [
+                (0, -33, [-33, -37]),
+                (1, -7, [-3, -7]),
+                (1, 0, [0, -4]),
+                (0, -127, [-123, -127]),
+                (1, -27, [-23, -27]),
+            ] {
+                let change = m.output_fader(first + i, target, true);
+                edit(&mut device, &mut m, change);
+                expected.gain[first..first + 2].copy_from_slice(&pair);
+                assert!(expected.same_controls(&device.state().unwrap()));
+            }
+            for i in 0..2 {
+                let change = m.output_fader(first + i, -14, false);
+                edit(&mut device, &mut m, change);
+                expected.gain[first + i] = -14;
+                assert!(expected.same_controls(&device.state().unwrap()));
+            }
+            edit(&mut device, &mut m, Edit::MonitorSolo(first));
+            expected.mute[first..first + 2].fill(false);
+            assert!(m.monitors_soloed(first));
             assert!(expected.same_controls(&device.state().unwrap()));
-        }
-        for (i, linked) in [(1, false), (2, true)] {
-            let change = m.output_fader(i, -14, linked);
-            edit(&mut device, &mut m, change);
-            expected.gain[i] = -14;
+            edit(&mut device, &mut m, Edit::MonitorMute(first));
+            expected.mute[first..first + 2].fill(true);
+            assert!(!m.monitors_soloed(first));
             assert!(expected.same_controls(&device.state().unwrap()));
         }
     }
@@ -323,16 +333,16 @@ fn stereo_monitor_buttons_apply_to_both_sides_in_one_edit() {
     let other = m.effective().mute[2..].to_vec();
     let gains = m.state.gain.clone();
     edit(&mut d, &mut m, Edit::OutputListen(0, Solo));
-    edit(&mut d, &mut m, Edit::MonitorSolo);
-    assert!(m.monitors_soloed());
+    edit(&mut d, &mut m, Edit::MonitorSolo(0));
+    assert!(m.monitors_soloed(0));
     assert_eq!(m.effective().mute[..2], [false; 2]);
-    edit(&mut d, &mut m, Edit::MonitorSolo);
+    edit(&mut d, &mut m, Edit::MonitorSolo(0));
     assert_eq!(m.outputs[..2], [Normal; 2]);
-    edit(&mut d, &mut m, Edit::MonitorSolo);
-    edit(&mut d, &mut m, Edit::MonitorMute);
+    edit(&mut d, &mut m, Edit::MonitorSolo(0));
+    edit(&mut d, &mut m, Edit::MonitorMute(0));
     assert_eq!(m.outputs[..2], [Normal; 2]);
     assert_eq!(m.effective().mute[..2], [true; 2]);
-    edit(&mut d, &mut m, Edit::MonitorMute);
+    edit(&mut d, &mut m, Edit::MonitorMute(0));
     assert_eq!(m.effective().mute[..2], [false; 2]);
     assert_eq!(m.effective().mute[2..], other);
     assert_eq!(m.state.gain, gains);

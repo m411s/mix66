@@ -312,7 +312,7 @@ impl App {
                                 &m,
                                 &mut self.bus,
                                 live,
-                                &mut self.prefs.monitor_link,
+                                &mut self.prefs,
                                 &mut edit,
                             ),
                             2 => {
@@ -320,7 +320,7 @@ impl App {
                                     ui,
                                     &m,
                                     live,
-                                    &mut self.prefs.monitor_link,
+                                    &mut self.prefs,
                                     s.profile.outputs,
                                     &mut edit,
                                 );
@@ -340,14 +340,7 @@ impl App {
                                 );
                                 if self.view == 5 {
                                     ui.add_space(14.);
-                                    controls::outputs(
-                                        ui,
-                                        &m,
-                                        live,
-                                        &mut self.prefs.monitor_link,
-                                        2,
-                                        &mut edit,
-                                    );
+                                    controls::outputs(ui, &m, live, &mut self.prefs, 2, &mut edit);
                                     self.draft.routes(ui, &m, live, 0..2);
                                 }
                             }

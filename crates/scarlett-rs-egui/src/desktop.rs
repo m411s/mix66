@@ -168,7 +168,7 @@ impl eframe::App for Window {
     }
 }
 fn wheel(m: &Mixer, d: i32) -> Edit {
-    Edit::Monitors((m.state.gain[0].max(m.state.gain[1]) + d).clamp(-127, 0))
+    Edit::Monitors(0, (m.state.gain[0].max(m.state.gain[1]) + d).clamp(-127, 0))
 }
 impl App {
     fn save_start(&mut self) {
@@ -291,7 +291,7 @@ impl App {
                 self.save_start();
             }
             Some(Action::Volume) if state.live => self.show(ctx, 1, true),
-            Some(Action::Mute) if state.live => self.submit(Edit::MonitorMute),
+            Some(Action::Mute) if state.live => self.submit(Edit::MonitorMute(0)),
             Some(Action::Wheel(d)) if state.live => {
                 let mut s = self.shared.0.lock().unwrap();
                 if s.live

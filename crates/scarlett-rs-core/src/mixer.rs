@@ -55,9 +55,10 @@ pub enum Edit {
     Instrument(usize, bool),
     Pad(usize, bool),
     Output(usize, i32),
-    Monitors(i32),
-    MonitorMute,
-    MonitorSolo,
+    // First analogue output (zero-based, even) of a physical pair.
+    Monitors(usize, i32),
+    MonitorMute(usize),
+    MonitorSolo(usize),
     GroupDigital(bool),
     Matrix(Vec<(usize, String)>, Vec<(usize, usize, f32)>),
     OutputListen(usize, Listen),
@@ -144,8 +145,8 @@ impl Mixer {
                 (a == i || b == i).then_some((a, b))
             })
     }
-    pub fn monitors_soloed(&self) -> bool {
-        self.outputs[..2] == [Listen::Solo; 2]
+    pub fn monitors_soloed(&self, first: usize) -> bool {
+        self.outputs[first..first + 2] == [Listen::Solo; 2]
     }
     pub fn isolated(&self) -> bool {
         self.inputs
@@ -179,10 +180,11 @@ impl Mixer {
     /// The master references the louder side. Preserve the offset even when
     /// the quieter fader requests more headroom than the pair has left.
     pub fn output_fader(&self, index: usize, target: i32, linked: bool) -> Edit {
-        if linked && index < 2 && (-127..=0).contains(&target) {
+        if linked && index < self.state.profile.outputs && (-127..=0).contains(&target) {
             let gains = &self.state.gain;
             let delta = target - gains[index];
-            Edit::Monitors((gains[0].max(gains[1]) + delta).min(0))
+            let first = index / 2 * 2;
+            Edit::Monitors(first, (gains[first].max(gains[first + 1]) + delta).min(0))
         } else {
             Edit::Output(index, target)
         }
@@ -224,19 +226,19 @@ impl Mixer {
                     }
                 }
             }
-            Edit::MonitorSolo => {
-                let flag = if self.monitors_soloed() {
+            Edit::MonitorSolo(first) if first.is_multiple_of(2) && first < profile.outputs => {
+                let flag = if self.monitors_soloed(first) {
                     Listen::Normal
                 } else {
                     Listen::Solo
                 };
-                next.outputs[..2].fill(flag);
-                s.mute[..2].fill(false);
+                next.outputs[first..first + 2].fill(flag);
+                s.mute[first..first + 2].fill(false);
             }
-            Edit::MonitorMute => {
-                let mute = !self.effective().mute[..2].iter().all(|v| *v);
-                next.outputs[..2].fill(Listen::Normal);
-                s.mute[..2].fill(mute);
+            Edit::MonitorMute(first) if first.is_multiple_of(2) && first < profile.outputs => {
+                let mute = !self.effective().mute[first..first + 2].iter().all(|v| *v);
+                next.outputs[first..first + 2].fill(Listen::Normal);
+                s.mute[first..first + 2].fill(mute);
             }
             Edit::Matrix(routes, sends) => {
                 let mut result = self.edited(Edit::Routes(routes))?;
@@ -260,11 +262,12 @@ impl Mixer {
                 }
                 return Ok(result);
             }
-            Edit::Monitors(v) => {
-                Change::Gain(0, v).validate(s.profile)?;
-                let delta = (v - s.gain[0].max(s.gain[1])).max(-127 - s.gain[0].min(s.gain[1]));
-                s.gain[0] += delta;
-                s.gain[1] += delta;
+            Edit::Monitors(first, v) if first.is_multiple_of(2) && first < profile.outputs => {
+                Change::Gain(first, v).validate(s.profile)?;
+                let delta = (v - s.gain[first].max(s.gain[first + 1]))
+                    .max(-127 - s.gain[first].min(s.gain[first + 1]));
+                s.gain[first] += delta;
+                s.gain[first + 1] += delta;
             }
             Edit::OutputListen(i, f) if i < profile.outputs => {
                 if f == Listen::Mute {

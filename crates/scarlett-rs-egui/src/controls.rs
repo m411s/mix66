@@ -1,5 +1,6 @@
 use crate::design;
 use crate::i18n::tr;
+use crate::settings::Settings;
 use crate::{Color32, egui, meter};
 use scarlett_rs_core::{Edit, Listen, Mixer, bus_name, dbfs};
 
@@ -38,14 +39,20 @@ fn listen(ui: &mut egui::Ui, muted: bool, solo: bool) -> Option<Listen> {
 }
 
 pub fn volume(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>) {
-    monitor_bar(ui, m, edit, true)
+    monitor_bar(ui, m, edit, true, 0)
 }
-fn monitor_bar(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>, show_fader: bool) {
+fn monitor_bar(
+    ui: &mut egui::Ui,
+    m: &Mixer,
+    edit: &mut Option<Edit>,
+    show_fader: bool,
+    first: usize,
+) {
     let s = &m.state;
-    let mut v = s.gain[0].max(s.gain[1]);
+    let mut v = s.gain[first].max(s.gain[first + 1]);
     ui.horizontal_wrapped(|ui| {
-        let label = ui.strong("OUT 1 + 2");
-        if s.profile.shared_headphones {
+        let label = ui.strong(format!("OUT {} + {}", first + 1, first + 2));
+        if first == 0 && s.profile.shared_headphones {
             label.on_hover_text(tr("Includes headphones 1"));
         }
         if show_fader
@@ -53,38 +60,49 @@ fn monitor_bar(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>, show_fader
                 .add(egui::Slider::new(&mut v, -127..=0).suffix(" dB"))
                 .changed()
         {
-            *edit = Some(Edit::Monitors(v));
+            *edit = Some(Edit::Monitors(first, v));
         }
-        let muted = m.effective().mute[..2] == [true, true];
+        let muted = m.effective().mute[first..first + 2] == [true, true];
         if ui.selectable_label(muted, tr("Mute monitors")).clicked() {
-            *edit = Some(Edit::MonitorMute);
+            *edit = Some(Edit::MonitorMute(first));
         }
-        ui.monospace(format!("L {}   R {} dB", s.gain[0], s.gain[1]));
+        ui.monospace(format!("L {}   R {} dB", s.gain[first], s.gain[first + 1]));
     });
 }
-fn monitor_toggle(ui: &mut egui::Ui, linked: &mut bool) {
-    ui.checkbox(linked, "OUT 1 + 2 · Stereo").on_hover_text(tr(
-        "Use one fader for both outputs and preserve the level difference.",
-    ));
+fn monitor_toggle(ui: &mut egui::Ui, prefs: &mut Settings, first: usize) {
+    let mut linked = prefs.linked(first);
+    if ui
+        .checkbox(
+            &mut linked,
+            format!("OUT {} + {} · Stereo", first + 1, first + 2),
+        )
+        .on_hover_text(tr(
+            "Use one fader for both outputs and preserve the level difference.",
+        ))
+        .changed()
+    {
+        prefs.toggle_link(first);
+    }
 }
-
 pub fn outputs(
     ui: &mut egui::Ui,
     m: &Mixer,
     live: bool,
-    linked: &mut bool,
+    prefs: &mut Settings,
     count: usize,
     edit: &mut Option<Edit>,
 ) {
     let s = &m.state;
     let effective = m.effective();
-    design::panel(ui, design::Section::Output, tr("Monitor outputs"), |ui| {
-        ui.horizontal_wrapped(|ui| {
-            monitor_toggle(ui, linked);
-            ui.add_enabled_ui(live, |ui| volume(ui, m, edit));
-        });
-    });
     for first in (0..count).step_by(2) {
+        ui.push_id(("output-pair", first), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                monitor_toggle(ui, prefs, first);
+                if first == 0 || prefs.linked(first) {
+                    ui.add_enabled_ui(live, |ui| monitor_bar(ui, m, edit, true, first));
+                }
+            });
+        });
         ui.columns(2, |cols| {
             for (side, col) in cols.iter_mut().enumerate() {
                 let i = first + side;
@@ -104,7 +122,7 @@ pub fn outputs(
                                     ui.spacing_mut().slider_width =
                                         (ui.available_width() - 218.).clamp(100., 360.);
                                     let mut gain = s.gain[i];
-                                    if !(i < 2 && *linked)
+                                    if !prefs.linked(first)
                                         && ui
                                             .add(
                                                 egui::Slider::new(&mut gain, -127..=0)
@@ -112,7 +130,7 @@ pub fn outputs(
                                             )
                                             .changed()
                                     {
-                                        *edit = Some(m.output_fader(i, gain, *linked));
+                                        *edit = Some(m.output_fader(i, gain, false));
                                     }
                                     if let Some(f) =
                                         listen(ui, s.mute[i], m.outputs[i] == Listen::Solo)
@@ -208,7 +226,7 @@ pub fn mixer(
     m: &Mixer,
     bus: &mut usize,
     live: bool,
-    linked: &mut bool,
+    prefs: &mut Settings,
     edit: &mut Option<Edit>,
 ) {
     ui.horizontal_wrapped(|ui| {
@@ -229,11 +247,20 @@ pub fn mixer(
             }
         }
         ui.separator();
-        ui.weak(format!(
-            "OUT 1 / 2   •   {} / {}",
-            m.state.routes[0], m.state.routes[1]
-        ));
-        monitor_toggle(ui, linked);
+        ui.strong("OUT");
+        for i in (0..m.state.profile.outputs).step_by(2) {
+            if ui
+                .selectable_label(
+                    prefs.selected_output(m.state.profile.outputs) == i,
+                    format!("{} + {}", i + 1, i + 2),
+                )
+                .clicked()
+            {
+                prefs.output_pair = i;
+            }
+        }
+        let first = prefs.selected_output(m.state.profile.outputs);
+        monitor_toggle(ui, prefs, first);
         ui.add_enabled_ui(live, |ui| {
             ui.menu_button(tr("Channels"), |ui| {
                 let mut grouped = m.links[*bus][m.state.profile.analogue / 2..]
@@ -263,6 +290,8 @@ pub fn mixer(
             });
         });
     });
+    let first = prefs.selected_output(m.state.profile.outputs);
+    let linked = prefs.linked(first);
     ui.add_space(7.);
     ui.add_enabled_ui(live, |ui| {
         if ui.available_width() >= 1000. && m.state.profile.analogue == 4 {
@@ -276,12 +305,12 @@ pub fn mixer(
                 ui.allocate_ui_with_layout(
                     egui::vec2(ui.available_width() - 2., 36.),
                     egui::Layout::top_down(egui::Align::Min),
-                    |ui| monitor_bar(ui, m, edit, !*linked),
+                    |ui| monitor_bar(ui, m, edit, !linked, first),
                 );
             });
         } else {
             crate::pages::pairs(ui, m, *bus, edit);
-            monitor_bar(ui, m, edit, !*linked);
+            monitor_bar(ui, m, edit, !linked, first);
         }
     });
     ui.add_space(8.);
@@ -297,7 +326,7 @@ pub fn mixer(
             .position(|x| x == &s.routes[s.slot(i)])
     });
     order.retain(|&i| m.partner(b, i).is_none_or(|(left, _)| left == i));
-    let monitor_width = if *linked { 204. } else { 326. };
+    let monitor_width = if linked { 204. } else { 326. };
     let available = (ui.available_width() - monitor_width).max(180.);
     let capacity = (((available + 8.) / 178.).floor() as usize).max(1);
     let visible = order.len().clamp(1, capacity);
@@ -364,9 +393,9 @@ pub fn mixer(
             },
         );
         ui.add_space(2.);
-        output_strip(ui, m, 0, live, *linked, edit);
-        if !*linked {
-            output_strip(ui, m, 1, live, false, edit);
+        output_strip(ui, m, first, live, linked, edit);
+        if !linked {
+            output_strip(ui, m, first + 1, live, false, edit);
         }
     });
     if total <= visible {
@@ -582,11 +611,11 @@ fn output_strip(
                 .corner_radius(11.)
                 .inner_margin(10.)
                 .show(ui, |ui| {
-                    let sides = if linked { 0..2 } else { i..i + 1 };
+                    let sides = if linked { i..i + 2 } else { i..i + 1 };
                     let title = if linked {
-                        "OUT 1 + 2".to_owned()
+                        format!("OUT {} + {}", i + 1, i + 2)
                     } else {
-                        format!("OUT {}   {}", i + 1, ["L", "R"][i])
+                        format!("OUT {}   {}", i + 1, ["L", "R"][i % 2])
                     };
                     design::strip(
                         ui,
@@ -602,7 +631,11 @@ fn output_strip(
                     ui.allocate_ui(egui::vec2(123., 54.), |ui| {
                         ui.set_min_height(54.);
                         for side in sides.clone() {
-                            ui.label(format!("{} · {}", ["L", "R"][side], m.state.routes[side]));
+                            ui.label(format!(
+                                "{} · {}",
+                                ["L", "R"][side % 2],
+                                m.state.routes[side]
+                            ));
                         }
                     });
                     let effective = m.effective();
@@ -618,7 +651,7 @@ fn output_strip(
                         });
                         ui.add_space(ui.spacing().interact_size.y + ui.spacing().item_spacing.y);
                         let mut gain = if linked {
-                            m.state.gain[0].max(m.state.gain[1])
+                            m.state.gain[i].max(m.state.gain[i + 1])
                         } else {
                             m.state.gain[i]
                         };
@@ -646,19 +679,21 @@ fn output_strip(
                             .inner;
                         if moved || entered {
                             *edit = Some(if linked {
-                                Edit::Monitors(gain)
+                                Edit::Monitors(i, gain)
                             } else {
                                 m.output_fader(i, gain, false)
                             });
                         }
                         if linked {
-                            if let Some(flag) =
-                                listen(ui, effective.mute[..2] == [true; 2], m.monitors_soloed())
-                            {
+                            if let Some(flag) = listen(
+                                ui,
+                                effective.mute[i..i + 2] == [true; 2],
+                                m.monitors_soloed(i),
+                            ) {
                                 *edit = Some(if flag == Listen::Mute {
-                                    Edit::MonitorMute
+                                    Edit::MonitorMute(i)
                                 } else {
-                                    Edit::MonitorSolo
+                                    Edit::MonitorSolo(i)
                                 });
                             }
                         } else if let Some(flag) =
@@ -694,7 +729,13 @@ mod tests {
             let ctx = egui::Context::default();
             for live in [false, true] {
                 for view in 0..8 {
-                    let mut linked = live;
+                    let mut prefs = Settings {
+                        output_pair: profile.outputs - 2,
+                        monitor_link: live,
+                        link_34: live,
+                        link_56: live,
+                        ..Default::default()
+                    };
                     let mut edit = None;
                     let screen = egui::vec2(if live { 840. } else { 1110. }, 810.);
                     let input = egui::RawInput {
@@ -711,14 +752,14 @@ mod tests {
                                     &model,
                                     &mut (profile.buses / 2 - 1),
                                     live,
-                                    &mut linked,
+                                    &mut prefs,
                                     &mut edit,
                                 ),
                                 1 => outputs(
                                     ui,
                                     &model,
                                     live,
-                                    &mut linked,
+                                    &mut prefs,
                                     profile.outputs,
                                     &mut edit,
                                 ),
@@ -726,7 +767,7 @@ mod tests {
                                 3 | 4 => {
                                     draft.matrix(ui, &model, &mut 0, live, view == 3, &mut edit);
                                     if view == 3 {
-                                        outputs(ui, &model, live, &mut linked, 2, &mut edit);
+                                        outputs(ui, &model, live, &mut prefs, 2, &mut edit);
                                     }
                                 }
                                 5 => {
@@ -737,7 +778,7 @@ mod tests {
                             }
                         });
                     });
-                    assert_eq!(linked, live);
+                    assert_eq!(prefs.linked(profile.outputs - 2), live);
                     assert!(edit.is_none());
                     assert!(draft.is_empty());
                 }

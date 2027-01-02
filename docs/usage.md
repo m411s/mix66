@@ -44,7 +44,7 @@ before editing the corresponding fader.
 
 Use Ctrl+1 through Ctrl+8 to select tabs in display order and Ctrl+, for settings.
 
-The two monitor strips stay on the right. When inputs overflow, scroll
+The selected output pair stays on the right. When inputs overflow, scroll
 horizontally or use the arrow buttons below the input bank. Teal marks
 analogue inputs, violet marks USB playback and coral marks monitors.
 The scale beside each fader shows gain in dB. The segmented meter and
@@ -82,17 +82,17 @@ may reopen as separate channels.
 
 ## Outputs and routing
 
-Choose **OUT 1 + 2 · Stereo** in Mixer, Monitors or Outputs. Use the single
-monitor fader to move both by the same number of dB. The mixer keeps
-separate left and right meters. One **M** button mutes both channels, and
-one **S** button toggles solo for both without affecting other output pairs. The pair stops when
-either channel reaches its limit. Uncheck the box for independent gains.
-Toggling the link does not change gain, routing, mute or solo. Other output
-pairs stay independent. The master trim and tray always adjust both monitors.
-The app saves the link locally. If Rust settings are absent, it reads the
-initial preference from the Python mixer when available.
-The 6i6 and 8i6 share these with headphones 1. The 18i8 has separate
-monitor outputs and two headphone pairs.
+In Mixer, choose **1 + 2** or **3 + 4** next to **OUT**. The 18i8 simulator
+also offers analogue **5 + 6**. On the 6i6, S/PDIF remains routing-only.
+Choosing a pair changes the view without changing any routes or levels.
+
+Enable **Stereo** for the selected pair to share a fader, **M** and **S**.
+Left and right meters stay separate. Both gains move by the same number
+of dB until either side reaches its limit. Disable Stereo for separate
+controls. Each link is saved locally and can also be changed in Outputs.
+The Monitors tab and tray always control OUT 1 + 2, shared with headphones
+1 on the 6i6 and 8i6. The 18i8 has separate monitor outputs and two
+headphone pairs.
 The Outputs tab controls individual gains and mutes. Solo on an output
 affects only its partner. Meter levels are upstream of analogue attenuation.
 

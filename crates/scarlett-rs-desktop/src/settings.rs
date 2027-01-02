@@ -47,6 +47,9 @@ pub struct Settings {
     pub scheme: Scheme,
     pub icon: Icon,
     pub monitor_link: bool,
+    pub link_34: bool,
+    pub link_56: bool,
+    pub output_pair: usize,
     pub sync_display: bool,
 }
 fn config() -> PathBuf {
@@ -155,6 +158,30 @@ struct Appearance {
     icon: Icon,
 }
 impl Settings {
+    pub fn selected_output(&self, count: usize) -> usize {
+        if self.output_pair < count && self.output_pair.is_multiple_of(2) {
+            self.output_pair
+        } else {
+            0
+        }
+    }
+    pub fn linked(&self, first: usize) -> bool {
+        match first {
+            0 => self.monitor_link,
+            2 => self.link_34,
+            4 => self.link_56,
+            _ => false,
+        }
+    }
+    pub fn toggle_link(&mut self, first: usize) {
+        let value = !self.linked(first);
+        match first {
+            0 => self.monitor_link = value,
+            2 => self.link_34 = value,
+            4 => self.link_56 = value,
+            _ => (),
+        }
+    }
     pub fn pull(&mut self) -> bool {
         if !self.sync_display {
             return false;
@@ -255,6 +282,9 @@ fn settings_and_desktop_entry() {
         scheme: Scheme::Graphite,
         icon: Icon::Speaker,
         monitor_link: true,
+        link_34: true,
+        link_56: false,
+        output_pair: 2,
         sync_display: false,
     };
     assert_eq!(

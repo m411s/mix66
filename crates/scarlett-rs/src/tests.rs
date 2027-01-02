@@ -63,11 +63,15 @@ fn native_views_and_live_edits() {
                     let (tx, rx) = mpsc::channel();
                     let mut widgets = Widgets::default();
                     let routes = Routes::new();
+                    let first = if page == 0 { profile.outputs - 2 } else { 0 };
                     let mut view = View {
                         update: false,
                         tx: &tx,
                         sim: true,
                         prefs: Settings {
+                            link_34: monitor_link,
+                            link_56: monitor_link,
+                            output_pair: first,
                             monitor_link,
                             ..Settings::default()
                         },
@@ -119,12 +123,17 @@ fn native_views_and_live_edits() {
                         let indices = widgets
                             .outputs
                             .iter()
-                            .filter_map(|(i, _, _)| (*i < 2 || *i == usize::MAX).then_some(*i))
+                            .filter_map(|(i, master, _, _)| {
+                                ((*i / 2 * 2) == first).then_some((*i, *master))
+                            })
                             .collect::<Vec<_>>();
                         if monitor_link {
-                            assert_eq!(indices, [usize::MAX]);
+                            assert_eq!(indices, [(first, true)]);
                         } else {
-                            assert_eq!(indices, [usize::MAX, 0, 1]);
+                            assert_eq!(
+                                indices,
+                                [(first, true), (first, false), (first + 1, false)]
+                            );
                         }
                     }
                     if page == 0 {
@@ -142,14 +151,15 @@ fn native_views_and_live_edits() {
                                 if live {
                                     button.emit_clicked();
                                     match (label, rx.try_recv()) {
-                                        ("M", Ok(Event::Edit(Edit::MonitorMute)))
-                                        | ("S", Ok(Event::Edit(Edit::MonitorSolo))) => (),
+                                        ("M", Ok(Event::Edit(Edit::MonitorMute(idx))))
+                                        | ("S", Ok(Event::Edit(Edit::MonitorSolo(idx))))
+                                            if idx == first => {}
                                         _ => panic!("Expected one linked monitor action"),
                                     }
                                 }
                             }
                         }
-                        let master = &widgets.outputs[0].1;
+                        let master = &widgets.outputs[0].2;
                         assert_eq!(
                             master.orientation() == gtk::Orientation::Vertical,
                             monitor_link
@@ -159,7 +169,7 @@ fn native_views_and_live_edits() {
                             master.set_value(-31.);
                             assert!(matches!(
                                 rx.try_recv(),
-                                Ok(Event::Edit(Edit::Monitors(-31)))
+                                Ok(Event::Edit(Edit::Monitors(idx, -31))) if idx==first
                             ));
                         }
                     }
