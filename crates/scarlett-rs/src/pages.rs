@@ -221,8 +221,8 @@ impl View<'_> {
     pub fn outputs(&mut self, body: &gtk::Box, m: &Mixer, direct: bool) {
         let card = panel("Monitor outputs", "out");
         let line = row(12);
-        line.append(&self.link());
-        line.append(&self.master(m));
+        line.append(&self.link(0));
+        line.append(&self.master(m, 0));
         card.append(&line);
         body.append(&card);
         let p = m.state.profile;
@@ -232,7 +232,7 @@ impl View<'_> {
                 r.append(&tag(&format!("OUT {}   {}", i + 1, ["L", "R"][i]), 10));
                 r.append(&self.source(m, i));
                 if !self.prefs.monitor_link {
-                    let (level, _) = self.level(m, i, false);
+                    let (level, _) = self.level(m, i, false, false);
                     r.append(&level);
                     r.append(&numeric(&level));
                 }
@@ -242,6 +242,14 @@ impl View<'_> {
             return;
         }
         for first in (0..p.outputs).step_by(2) {
+            if first != 0 {
+                let controls = row(12);
+                controls.append(&self.link(first));
+                if self.prefs.linked(first) {
+                    controls.append(&self.master(m, first));
+                }
+                body.append(&controls);
+            }
             let r = columns();
             for i in first..first + 2 {
                 let card = panel(
@@ -258,9 +266,9 @@ impl View<'_> {
                 top.append(&spacer());
                 top.append(&self.listen(m, i, true));
                 card.append(&top);
-                if first != 0 || !self.prefs.monitor_link {
+                if !self.prefs.linked(first) {
                     let controls = row(6);
-                    let (s, _) = self.level(m, i, false);
+                    let (s, _) = self.level(m, i, false, false);
                     controls.append(&s);
                     controls.append(&numeric(&s));
                     card.append(&controls);

@@ -114,21 +114,25 @@ impl View<'_> {
         button.set_sensitive(self.live);
         button
     }
-    pub fn link(&self) -> gtk::CheckButton {
+    pub fn link(&self, first: usize) -> gtk::CheckButton {
+        let mut prefs = self.prefs;
+        prefs.toggle_link(first);
         check(
-            "OUT 1 + 2 · Stereo",
-            self.prefs.monitor_link,
+            &format!("OUT {} + {} · Stereo", first + 1, first + 2),
+            self.prefs.linked(first),
             self.tx,
-            Event::Pref(Settings {
-                monitor_link: !self.prefs.monitor_link,
-                ..self.prefs
-            }),
+            Event::Pref(prefs),
         )
     }
-    pub fn level(&mut self, m: &Mixer, i: usize, vertical: bool) -> (gtk::Scale, gtk::Label) {
-        let master = i == usize::MAX;
+    pub fn level(
+        &mut self,
+        m: &Mixer,
+        i: usize,
+        master: bool,
+        vertical: bool,
+    ) -> (gtk::Scale, gtk::Label) {
         let g = &m.state.gain;
-        let value = if master { g[0].max(g[1]) } else { g[i] };
+        let value = if master { g[i].max(g[i + 1]) } else { g[i] };
         let level = slider(vertical, -127., 0., 1., value as f64);
         let text = label("", "numeric");
         let guard = self.widgets.updating.clone();
@@ -139,38 +143,44 @@ impl View<'_> {
             }
             let v = s.value().round() as i32;
             let _ = tx.send(if master {
-                Event::Edit(Edit::Monitors(v))
+                Event::Edit(Edit::Monitors(i, v))
             } else {
                 Event::Output(i, v)
             });
         });
         level.set_sensitive(self.live);
-        self.widgets.outputs.push((i, level.clone(), text.clone()));
+        self.widgets
+            .outputs
+            .push((i, master, level.clone(), text.clone()));
         (level, text)
     }
-    pub fn master(&mut self, m: &Mixer) -> gtk::Box {
+    pub fn master(&mut self, m: &Mixer, first: usize) -> gtk::Box {
         let r = row(6);
-        r.append(&label("OUT 1 + 2", "tag"));
-        let text = if self.page == 0 && self.prefs.monitor_link {
+        r.append(&label(&format!("OUT {} + {}", first + 1, first + 2), "tag"));
+        let text = if self.page == 0 && self.prefs.linked(first) {
             // The linked channel strip already owns the master fader.
             let text = label("", "numeric");
             let levels = text.clone();
             self.widgets.readouts.push(Box::new(move |m| {
                 let g = &m.state.gain;
-                let value = format!("L {}   R {} dB", g[0], g[1]);
+                let value = format!("L {}   R {} dB", g[first], g[first + 1]);
                 if levels.text() != value {
                     levels.set_label(&value);
                 }
             }));
             text
         } else {
-            let (s, t) = self.level(m, usize::MAX, false);
+            let (s, t) = self.level(m, first, true, false);
             r.append(&s);
             r.append(&numeric(&s));
             t
         };
-        let button = btn("Mute monitors", self.tx, Event::Edit(Edit::MonitorMute));
-        if m.effective().mute[..2] == [true, true] {
+        let button = btn(
+            "Mute monitors",
+            self.tx,
+            Event::Edit(Edit::MonitorMute(first)),
+        );
+        if m.effective().mute[first..first + 2] == [true, true] {
             button.add_css_class("muted")
         }
         button.set_sensitive(self.live);
@@ -179,35 +189,39 @@ impl View<'_> {
         r
     }
     pub fn listen(&self, m: &Mixer, i: usize, out: bool) -> gtk::Box {
+        if out {
+            self.listen_row(
+                m.state.mute[i],
+                m.outputs[i] == Listen::Solo,
+                m.effective().mute[i],
+                |f| Edit::OutputListen(i, f),
+            )
+        } else {
+            let flag = m.inputs[self.bus][i];
+            self.listen_row(
+                flag == Listen::Mute,
+                flag == Listen::Solo,
+                m.suppressed(self.bus, i),
+                |f| Edit::InputListen(self.bus, i, f),
+            )
+        }
+    }
+    fn listen_row(
+        &self,
+        muted: bool,
+        solo: bool,
+        dimmed: bool,
+        edit: impl Fn(Listen) -> Edit,
+    ) -> gtk::Box {
         let r = row(4);
         r.set_homogeneous(true);
-        for (name, f) in [("M", Listen::Mute), ("S", Listen::Solo)] {
-            let (active, e) = if out {
-                (
-                    if f == Listen::Mute {
-                        m.state.mute[i]
-                    } else {
-                        m.outputs[i] == f
-                    },
-                    Edit::OutputListen(i, f),
-                )
-            } else {
-                (
-                    m.inputs[self.bus][i] == f,
-                    Edit::InputListen(self.bus, i, f),
-                )
-            };
+        for (name, f, active) in [("M", Listen::Mute, muted), ("S", Listen::Solo, solo)] {
+            let e = edit(f);
             let b = btn(name, self.tx, Event::Edit(e));
             b.set_tooltip_text(Some(if name == "M" { "Mute" } else { "Solo" }));
             if active {
                 b.add_css_class(if name == "M" { "muted" } else { "solo" })
-            } else if name == "M"
-                && if out {
-                    m.effective().mute[i]
-                } else {
-                    m.suppressed(self.bus, i)
-                }
-            {
+            } else if name == "M" && dimmed {
                 b.add_css_class("dimmed")
             }
             b.set_sensitive(self.live);
@@ -245,7 +259,7 @@ impl View<'_> {
         let s = &m.state;
         let b = self.bus;
         let right = if out {
-            self.prefs.monitor_link.then_some(1)
+            self.prefs.linked(i).then_some(i + 1)
         } else {
             m.partner(b, i).map(|(_, c)| c)
         };
@@ -331,12 +345,12 @@ impl View<'_> {
         readout.set_height_request(32);
         readout.set_halign(gtk::Align::Center);
         let level = if out {
-            let (level, _) = self.level(m, if right.is_some() { usize::MAX } else { i }, true);
+            let (level, _) = self.level(m, i, right.is_some(), true);
             readout.append(&numeric(&level));
             pan_box.set_valign(gtk::Align::Center);
             for side in std::iter::once(i).chain(right) {
                 pan_box.append(&label(
-                    &format!("{}   ·   {}", ["L", "R"][side], s.routes[side]),
+                    &format!("{}   ·   {}", ["L", "R"][side % 2], s.routes[side]),
                     "tag",
                 ));
             }
@@ -456,12 +470,19 @@ impl View<'_> {
         card.append(&peaks);
         card.append(&readout);
         if out && right.is_some() {
-            let buttons = row(4);
-            for (side, name) in ["L", "R"].into_iter().enumerate() {
-                buttons.append(&label(name, "sub"));
-                buttons.append(&self.listen(m, side, true));
-            }
-            card.append(&buttons);
+            let mute = &m.effective().mute[i..i + 2];
+            card.append(&self.listen_row(
+                mute == [true; 2],
+                m.monitors_soloed(i),
+                mute.contains(&true),
+                |f| {
+                    if f == Listen::Mute {
+                        Edit::MonitorMute(i)
+                    } else {
+                        Edit::MonitorSolo(i)
+                    }
+                },
+            ));
         } else {
             card.append(&self.listen(m, i, out));
         }
@@ -471,19 +492,28 @@ impl View<'_> {
         let s = &m.state;
         let top = row(6);
         top.append(&spacer());
-        top.append(&label(
-            &format!("OUT 1 / 2    ·    {} / {}", s.routes[0], s.routes[1]),
-            "sub",
-        ));
-        top.append(&self.link());
+        let first = self.prefs.selected_output(s.profile.outputs);
+        top.append(&label("OUT", "sub"));
+        for i in (0..s.profile.outputs).step_by(2) {
+            top.append(&choice(
+                &format!("{} + {}", i + 1, i + 2),
+                first == i,
+                self.tx,
+                Event::Pref(Settings {
+                    output_pair: i,
+                    ..self.prefs
+                }),
+            ));
+        }
+        top.append(&self.link(first));
         top.append(&self.channels(m));
         root.append(&adaptive(&self.buses(m), &top));
         let controls = self.pairs(m, self.bus);
         if s.profile.analogue > 4 {
             root.append(&controls);
-            root.append(&self.master(m))
+            root.append(&self.master(m, first))
         } else {
-            root.append(&adaptive(&controls, &self.master(m)))
+            root.append(&adaptive(&controls, &self.master(m, first)))
         }
         let headers = gtk::SizeGroup::new(gtk::SizeGroupMode::Vertical);
         let inputs = row(9);
@@ -513,9 +543,9 @@ impl View<'_> {
             .build();
         let console = row(10);
         console.append(&scroll);
-        console.append(&self.strip(m, 0, true, &headers));
-        if !self.prefs.monitor_link {
-            console.append(&self.strip(m, 1, true, &headers));
+        console.append(&self.strip(m, first, true, &headers));
+        if !self.prefs.linked(first) {
+            console.append(&self.strip(m, first + 1, true, &headers));
         }
         let nav = row(4);
         let adj = scroll.hadjustment();

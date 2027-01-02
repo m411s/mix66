@@ -13,6 +13,9 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
+#[cfg(target_os = "linux")]
+pub mod rollback;
+
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const API: &str = "https://api.github.com/repos/m411s/scarlett-rs/releases/latest";
 const PERIOD: Duration = Duration::from_secs(4 * 3600);
@@ -147,7 +150,7 @@ fn unpack(data: Vec<u8>, package: &str, binary: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn replace(path: &Path, data: &[u8]) -> Result<()> {
+fn replace(path: &Path, data: &[u8], _expected: Option<&Version>) -> Result<()> {
     let parent = path.parent().ok_or("Invalid installation path")?;
     let mut staged = NamedTempFile::new_in(parent)?;
     staged.write_all(data)?;
@@ -155,11 +158,21 @@ fn replace(path: &Path, data: &[u8]) -> Result<()> {
         .as_file()
         .set_permissions(fs::metadata(path)?.permissions())?;
     staged.as_file().sync_all()?;
+    #[cfg(target_os = "linux")]
+    {
+        let staged = if let Some(v) = _expected {
+            rollback::preflight(staged, v)?
+        } else {
+            staged
+        };
+        rollback::install_file(path, staged)?;
+    }
+    #[cfg(not(target_os = "linux"))]
     let backup = parent.join(format!(
         "{}.old",
         path.file_name().unwrap().to_string_lossy()
     ));
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "linux")))]
     {
         // Keep the previous inode reachable even if the app is interrupted.
         let dir = tempfile::tempdir_in(parent)?;
@@ -277,7 +290,7 @@ fn install(release: &Release) -> Result<Outcome> {
             }
             return Ok(Outcome::External);
         }
-        Format::AppImage => replace(&image_path()?, &data)?,
+        Format::AppImage => replace(&image_path()?, &data, Some(&release.version()?))?,
         Format::Zip => {
             let path = env::current_exe()?;
             let binary = if crate::gtk() {
@@ -295,7 +308,7 @@ fn install(release: &Release) -> Result<Outcome> {
                 return Err("Use an installed copy".into());
             }
             let bytes = unpack(data, &name, binary)?;
-            replace(&path, &bytes)?;
+            replace(&path, &bytes, Some(&release.version()?))?;
         }
     }
     Ok(Outcome::Installed)
@@ -338,6 +351,8 @@ fn restart(original: Option<&Path>) -> io::Result<()> {
 enum Outcome {
     Checked(Release),
     Installed,
+    #[cfg(target_os = "linux")]
+    Restored,
     External,
 }
 #[derive(Clone, Copy)]
@@ -345,6 +360,8 @@ pub enum Action {
     Check,
     Automatic(bool),
     Install,
+    #[cfg(target_os = "linux")]
+    Restore,
     Restart,
 }
 pub struct Updates {
@@ -374,6 +391,18 @@ impl Default for Updates {
     }
 }
 impl Updates {
+    pub fn can_restore(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            !self.ready
+                && !self.busy()
+                && rollback::target().is_some_and(|p| rollback::available(&p))
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            false
+        }
+    }
     pub fn busy(&self) -> bool {
         self.worker.is_some()
     }
@@ -435,6 +464,17 @@ impl Updates {
                 self.message = "Downloading and verifying…";
                 self.worker = Some(thread::spawn(move || install(&release)));
             }
+            #[cfg(target_os = "linux")]
+            Action::Restore if self.can_restore() => {
+                if blocked {
+                    self.message = "Finish pending edits and clear mute/solo before restarting.";
+                    return;
+                }
+                if let Some(path) = rollback::target() {
+                    self.message = "Restoring previous version…";
+                    self.worker = Some(thread::spawn(move || rollback::manual(&path)));
+                }
+            }
             Action::Restart if self.ready || self.external => {
                 if blocked {
                     self.message = "Finish pending edits and clear mute/solo before restarting.";
@@ -467,6 +507,11 @@ impl Updates {
                 Ok(Outcome::Installed) => {
                     self.ready = true;
                     self.message = "Installed. Restart when ready.";
+                }
+                #[cfg(target_os = "linux")]
+                Ok(Outcome::Restored) => {
+                    self.ready = true;
+                    self.message = "Previous version restored. Restart when ready.";
                 }
                 Ok(Outcome::External) => {
                     self.external = true;
@@ -549,7 +594,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("app");
         fs::write(&target, b"old").unwrap();
-        replace(&target, &bytes).unwrap();
+        replace(&target, &bytes, None).unwrap();
         assert_eq!(fs::read(target).unwrap(), b"new");
         assert_eq!(fs::read(dir.path().join("app.old")).unwrap(), b"old");
     }

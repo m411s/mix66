@@ -2681,7 +2681,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "scarlett-rs"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "gtk4",
  "scarlett-rs-core",
@@ -2690,11 +2690,11 @@ dependencies = [
 
 [[package]]
 name = "scarlett-rs-core"
-version = "0.3.0"
+version = "0.3.1"
 
 [[package]]
 name = "scarlett-rs-desktop"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "ksni",
  "scarlett-rs-core",
@@ -2709,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "scarlett-rs-egui"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "eframe",
  "scarlett-rs-core",

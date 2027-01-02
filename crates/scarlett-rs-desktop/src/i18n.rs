@@ -16,6 +16,11 @@ pub fn tr(s: &str) -> &str {
         "Latest release" => "Neuester Release",
         "Release notes" => "Versionshinweise",
         "Update now" => "Jetzt aktualisieren",
+        "Restore previous version" => "Vorherige Version wiederherstellen",
+        "Restoring previous version…" => "Vorherige Version wird wiederhergestellt…",
+        "Previous version restored. Restart when ready." => {
+            "Vorherige Version wiederhergestellt. Neustart ausstehend."
+        }
         "Restart now" => "Jetzt neu starten",
         "Open DEB in package manager" => "DEB in der Paketverwaltung öffnen",
         "Download and open DMG" => "DMG laden und öffnen",

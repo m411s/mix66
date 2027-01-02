@@ -235,7 +235,7 @@ pub struct Widgets {
     pub readouts: Vec<Readout>,
     pub scroll: Option<gtk::Adjustment>,
     pub bank: Option<gtk::Adjustment>,
-    pub outputs: Vec<(usize, gtk::Scale, gtk::Label)>,
+    pub outputs: Vec<(usize, bool, gtk::Scale, gtk::Label)>,
     pub updating: Rc<Cell<bool>>,
 }
 impl Widgets {
@@ -248,11 +248,14 @@ impl Widgets {
             meter.update(m)
         }
         let g = &m.state.gain;
-        for (i, s, l) in &self.outputs {
-            let (v, text) = if *i == usize::MAX {
-                (g[0].max(g[1]), format!("L {}   R {} dB", g[0], g[1]))
+        for &(i, master, ref s, ref l) in &self.outputs {
+            let (v, text) = if master {
+                (
+                    g[i].max(g[i + 1]),
+                    format!("L {}   R {} dB", g[i], g[i + 1]),
+                )
             } else {
-                (g[*i], format!("{} dB", g[*i]))
+                (g[i], format!("{} dB", g[i]))
             };
             if s.value() != v as f64 {
                 s.set_value(v as f64)
@@ -350,7 +353,7 @@ impl View<'_> {
             && let Some(m) = model
         {
             let b = panel("Monitor volume", "out");
-            b.append(&self.master(m));
+            b.append(&self.master(m, 0));
             b.append(&btn("Open mixer", self.tx, Event::Page(0)));
             root.append(&b);
             return;
@@ -516,6 +519,10 @@ pub fn update_panel(u: &Updates, tx: &Tx) -> gtk::Box {
         }
     }
     pane.append(&actions);
+    #[cfg(target_os = "linux")]
+    if u.can_restore() {
+        pane.append(&btn("Restore previous version", tx, Event::Update(Restore)));
+    }
     if !u.notes().is_empty() {
         let expander = gtk::Expander::new(Some(tr("Release notes")));
         let body = label(u.notes(), "sub");

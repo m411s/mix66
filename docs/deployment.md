@@ -109,7 +109,7 @@ cargo test -p scarlett-rs-core validate_read_only_control_layout -- --ignored --
 This does not validate physical writes or audibility. Hardware writes
 require a separate supervised test. Closing the app does not undo edits.
 
-## GitHub updates in 0.3.0
+## GitHub updates
 
 Open **Settings → Updates** or choose **Check for updates** from the Linux tray.
 Each frontend checks the latest stable release of `m411s/scarlett-rs` after
@@ -136,5 +136,19 @@ GitHub. The updater rejects drafts, prereleases and downgrades.
 
 Choose **Restart now** only after installation is complete. Apply or discard
 routing drafts and clear mixer isolation first. Updating leaves device access,
-display preferences, monitor links and recovery files in place. ZIP and
-AppImage backups can be restored manually with the app stopped.
+display preferences, monitor links and recovery files in place.
+
+### Linux recovery from 0.3.1
+
+Updates installed by version 0.3.1 or later from an extracted ZIP or a
+writable AppImage keep an installation journal, a backup and its SHA-256
+checksum alongside the executable. Leave these files together. The next
+normal start recovers an interrupted swap. A supervised first launch must
+reach the UI or tray loop within 45 seconds. An early exit or timeout
+restores the verified backup and launches it once.
+
+After a successful launch, use **Settings → Updates → Restore previous
+version**, then **Restart now**. The AppImage is shared by both frontends.
+Separate ZIP executables each have their own backup. A restore consumes
+the backup. DEB packages remain under system package manager control.
+The 0.3.0 updater did not create this journal.
