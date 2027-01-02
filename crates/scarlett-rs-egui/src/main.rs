@@ -80,6 +80,7 @@ struct App {
     preferences: bool,
     poll: std::time::Instant,
     tray: tray::Tray,
+    updates: scarlett_rs_desktop::updates::Updates,
     prefs: settings::Settings,
     start: bool,
     compact: bool,
@@ -132,7 +133,10 @@ impl App {
                 ui.heading("scarlett-rs");
                 ui.label(tr(&session.message));
                 ui.label(tr("Connecting…"));
-                self.prefs.show(ui, &mut self.start, self.sim);
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    settings::update_panel(ui, &mut self.updates, !self.draft.is_empty());
+                    self.prefs.show(ui, &mut self.start, self.sim);
+                });
             });
             return;
         };
@@ -209,7 +213,14 @@ impl App {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .selectable_label(self.preferences, tr("Settings"))
+                            .selectable_label(
+                                self.preferences,
+                                tr(if self.updates.available() {
+                                    "Update available"
+                                } else {
+                                    "Settings"
+                                }),
+                            )
                             .clicked()
                         {
                             self.preferences = true;
@@ -383,6 +394,10 @@ fn main() -> eframe::Result {
                     default_profile()
                 });
             }
+            "--version" => {
+                println!("scarlett-rs-egui {}", scarlett_rs_desktop::updates::VERSION);
+                return Ok(());
+            }
             "--profiles" => {
                 for p in profiles() {
                     println!(
@@ -436,6 +451,7 @@ fn main() -> eframe::Result {
     desktop::run(App {
         hidden: hidden && tray.available(),
         tray,
+        updates: Default::default(),
         prefs,
         start,
         compact: false,

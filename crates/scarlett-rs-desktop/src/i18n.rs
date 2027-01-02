@@ -9,6 +9,27 @@ pub fn tr(s: &str) -> &str {
         return s;
     }
     match s {
+        "Check for updates" => "Nach Updates suchen",
+        "Update available" => "Update verfügbar",
+        "Check automatically" => "Automatisch nach Updates suchen",
+        "Installed" => "Installiert",
+        "Latest release" => "Neuester Release",
+        "Release notes" => "Versionshinweise",
+        "Update now" => "Jetzt aktualisieren",
+        "Restart now" => "Jetzt neu starten",
+        "Open DEB in package manager" => "DEB in der Paketverwaltung öffnen",
+        "Download and open DMG" => "DMG laden und öffnen",
+        "Checking GitHub…" => "GitHub wird geprüft…",
+        "Up to date" => "Auf dem neuesten Stand",
+        "Downloading and verifying…" => "Wird heruntergeladen und geprüft…",
+        "Installed. Restart when ready." => "Installiert. Neustart ausstehend.",
+        "Finish installation before restarting." => "Installation vor dem Neustart abschliessen.",
+        "Finish pending edits and clear mute/solo before restarting." => {
+            "Vor dem Neustart Änderungen abschliessen und Mute/Solo aufheben."
+        }
+        "Update failed" => "Update fehlgeschlagen",
+        "No published release yet" => "Noch kein Release veröffentlicht",
+        "Start a new session now?" => "App jetzt neu starten?",
         "Apply or discard source changes first." => "Zuerst die Quellen übernehmen oder verwerfen.",
         "Another mixer is writing or using mute/solo." => {
             "Eine andere App schreibt gerade oder verwendet Mute/Solo."
@@ -22,8 +43,8 @@ pub fn tr(s: &str) -> &str {
         "Reload" => "Neu laden",
         "Levels" => "Pegel",
         "Monitors" => "Monitore",
-        "Move both faders together and preserve the level difference." => {
-            "Beide Fader gemeinsam bewegen. Der Pegelunterschied bleibt erhalten."
+        "Use one fader for both outputs and preserve the level difference." => {
+            "Ein Fader für beide Ausgänge. Der Pegelunterschied bleibt erhalten."
         }
         "Outputs" => "Ausgänge",
         "Inputs" => "Eingänge",

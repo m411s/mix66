@@ -4,6 +4,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- Show a single fader for linked monitor outputs while retaining separate meters, mute and solo controls.
+
+## 0.3.0
+
+- Add optional four-hour GitHub release checks, manual checks from settings
+  and the Linux tray, release notes, verified upgrades and explicit restart.
+- Store the automatic check preference separately for each frontend.
+
+## 0.2.0
+
 - Confirm egui tray exits, report shutdown reasons and restart crashed UI sessions with bounded retries.
 - Build Linux ZIP, DEB and AppImage artifacts and simulator-only Windows ZIP and universal macOS DMG artifacts with checksums.
 

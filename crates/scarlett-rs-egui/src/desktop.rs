@@ -72,6 +72,12 @@ impl eframe::App for Window {
                         crate::design::apply(ui);
                         egui::ScrollArea::both().show(ui, |ui| {
                             let app = &mut *app;
+                            let blocked = !app.draft.is_empty() || {
+                                let s = app.shared.0.lock().unwrap();
+                                s.pending.is_some()
+                                    || (!app.sim && s.mixer.as_ref().is_some_and(Mixer::isolated))
+                            };
+                            settings::update_panel(ui, &mut app.updates, blocked);
                             app.prefs.show(ui, &mut app.start, app.sim);
                             let mut s = app.shared.0.lock().unwrap();
                             if !app.sim {
@@ -219,6 +225,7 @@ impl App {
         }
     }
     fn pump(&mut self, ctx: Option<&egui::Context>) {
+        self.updates.poll();
         if self.poll.elapsed() >= Duration::from_millis(500) {
             self.poll = std::time::Instant::now();
             if self.prefs.pull()
@@ -234,6 +241,7 @@ impl App {
             .wait_while(s, |s| s.pending.is_some())
             .unwrap();
         let mut state = State {
+            update: self.updates.available(),
             prefs: self.prefs,
             sim: self.sim,
             start: self.start,
@@ -261,6 +269,11 @@ impl App {
         };
         match action {
             Some(Action::Open) => self.show(ctx, 1, false),
+            Some(Action::Updates) => {
+                self.updates
+                    .act(scarlett_rs_desktop::updates::Action::Check, false);
+                self.show(ctx, 7, false);
+            }
             Some(Action::Settings) => self.show(ctx, 7, false),
             Some(Action::Hide) if self.tray.available() => self.request_close(false),
             Some(Action::Quit) => {

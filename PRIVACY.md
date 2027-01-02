@@ -29,6 +29,12 @@ The last hardware tab is stored locally in `tab`. The frontends coordinate
 writes using `$XDG_CONFIG_HOME/scarlett-shared/control.lock`. Optional display
 sharing stores language, theme, colour scheme and icon in `scarlett-shared/appearance.json`.
 
-The application has no analytics, update service or network client.
+The application has no analytics. By default each UI queries GitHub for the
+latest stable release one minute after launch and every four hours. Disable
+automatic checks in Settings → Updates. This preference is stored separately
+in each frontend's auto-update file. Manual checks and requested downloads
+use HTTPS. GitHub receives standard request information including the IP
+address and application version. No device identifiers, mixer settings or
+audio are included.
 Cargo downloads dependencies during the initial build. Probe output and
 errors can remain in your terminal history or logs.

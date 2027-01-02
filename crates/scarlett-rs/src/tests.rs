@@ -55,67 +55,92 @@ fn native_views_and_live_edits() {
     win.add_css_class("scarlett-rs");
     for profile in profiles() {
         for live in [false, true] {
-            for page in 0..=VOLUME {
-                let mut sim = Simulator::new(profile);
-                let mut model = Mixer::new(sim.state().unwrap());
-                model.state.meters = sim.meters().unwrap();
-                let (tx, rx) = mpsc::channel();
-                let mut widgets = Widgets::default();
-                let routes = Routes::new();
-                let mut view = View {
-                    tx: &tx,
-                    sim: true,
-                    prefs: Settings::default(),
-                    live,
-                    page,
-                    bus: 0,
-                    routes: &routes,
-                    widgets: &mut widgets,
-                    auto: None,
-                };
-                let body = column(10);
-                view.build(&body, Some(&model));
-                widgets.refresh(&model);
-                assert!(rx.try_recv().is_err(), "Rendering must not submit edits");
-                if page == 0 || page == 3 {
-                    let mut all: Vec<gtk::Scale> = vec![];
-                    collect(body.upcast_ref(), &mut all);
-                    let fader = all.iter().find(|s| s.adjustment().lower() == -80.).unwrap();
-                    assert_eq!(fader.is_sensitive(), live);
-                    if live {
-                        fader.set_value(-14.3);
-                        let Event::Edit(edit) = rx.try_recv().unwrap() else {
-                            panic!("Expected live edit")
-                        };
-                        let after = commit(&mut sim, &model, edit).unwrap();
-                        assert_eq!(after.state.mix[0][0], -14.5);
-                        assert_eq!(after.state.routes, model.state.routes);
+            for monitor_link in [false, true] {
+                for page in 0..=VOLUME {
+                    let mut sim = Simulator::new(profile);
+                    let mut model = Mixer::new(sim.state().unwrap());
+                    model.state.meters = sim.meters().unwrap();
+                    let (tx, rx) = mpsc::channel();
+                    let mut widgets = Widgets::default();
+                    let routes = Routes::new();
+                    let mut view = View {
+                        update: false,
+                        tx: &tx,
+                        sim: true,
+                        prefs: Settings {
+                            monitor_link,
+                            ..Settings::default()
+                        },
+                        live,
+                        page,
+                        bus: 0,
+                        routes: &routes,
+                        widgets: &mut widgets,
+                        auto: None,
+                    };
+                    let body = column(10);
+                    view.build(&body, Some(&model));
+                    if page == SETTINGS {
+                        body.append(&update_panel(&Updates::default(), &tx));
                     }
-                }
-                if page == 7 {
-                    let mut all: Vec<gtk::DropDown> = vec![];
-                    collect(body.upcast_ref(), &mut all);
-                    let source = all.last().unwrap();
-                    assert_eq!(source.is_sensitive(), live);
-                    if live {
-                        source.set_selected(if source.selected() == 0 { 1 } else { 0 });
-                        let Event::Route(i, src) = rx.try_recv().unwrap() else {
-                            panic!("Source changes must be staged")
-                        };
-                        assert_eq!(i, profile.meters() - 1);
-                        assert_ne!(model.state.routes[i], src);
-                        assert!(rx.try_recv().is_err());
+                    widgets.refresh(&model);
+                    assert!(rx.try_recv().is_err(), "Rendering must not submit edits");
+                    if page == 0 || page == 3 {
+                        let mut all: Vec<gtk::Scale> = vec![];
+                        collect(body.upcast_ref(), &mut all);
+                        let fader = all.iter().find(|s| s.adjustment().lower() == -80.).unwrap();
+                        assert_eq!(fader.is_sensitive(), live);
+                        if live {
+                            fader.set_value(-14.3);
+                            let Event::Edit(edit) = rx.try_recv().unwrap() else {
+                                panic!("Expected live edit")
+                            };
+                            let after = commit(&mut sim, &model, edit).unwrap();
+                            assert_eq!(after.state.mix[0][0], -14.5);
+                            assert_eq!(after.state.routes, model.state.routes);
+                        }
                     }
-                }
-                if page == 0 {
-                    let master = &widgets.outputs[0].1;
-                    assert_eq!(master.is_sensitive(), live);
-                    if live {
-                        master.set_value(-31.);
-                        assert!(matches!(
-                            rx.try_recv(),
-                            Ok(Event::Edit(Edit::Monitors(-31)))
-                        ));
+                    if page == 7 {
+                        let mut all: Vec<gtk::DropDown> = vec![];
+                        collect(body.upcast_ref(), &mut all);
+                        let source = all.last().unwrap();
+                        assert_eq!(source.is_sensitive(), live);
+                        if live {
+                            source.set_selected(if source.selected() == 0 { 1 } else { 0 });
+                            let Event::Route(i, src) = rx.try_recv().unwrap() else {
+                                panic!("Source changes must be staged")
+                            };
+                            assert_eq!(i, profile.meters() - 1);
+                            assert_ne!(model.state.routes[i], src);
+                            assert!(rx.try_recv().is_err());
+                        }
+                    }
+                    if matches!(page, 0 | 1 | 4) {
+                        let indices = widgets
+                            .outputs
+                            .iter()
+                            .filter_map(|(i, _, _)| (*i < 2 || *i == usize::MAX).then_some(*i))
+                            .collect::<Vec<_>>();
+                        if monitor_link {
+                            assert_eq!(indices, [usize::MAX]);
+                        } else {
+                            assert_eq!(indices, [usize::MAX, 0, 1]);
+                        }
+                    }
+                    if page == 0 {
+                        let master = &widgets.outputs[0].1;
+                        assert_eq!(
+                            master.orientation() == gtk::Orientation::Vertical,
+                            monitor_link
+                        );
+                        assert_eq!(master.is_sensitive(), live);
+                        if live {
+                            master.set_value(-31.);
+                            assert!(matches!(
+                                rx.try_recv(),
+                                Ok(Event::Edit(Edit::Monitors(-31)))
+                            ));
+                        }
                     }
                 }
             }

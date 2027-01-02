@@ -4,9 +4,12 @@ use crate::{Color32, egui, meter};
 use scarlett_rs_core::{Edit, Listen, Mixer, bus_name, dbfs};
 
 fn listen(ui: &mut egui::Ui, muted: bool, solo: bool) -> Option<Listen> {
+    listen_buttons(ui, muted, solo, false)
+}
+fn listen_buttons(ui: &mut egui::Ui, muted: bool, solo: bool, compact: bool) -> Option<Listen> {
     let mut selected = None;
     ui.horizontal(|ui| {
-        if ui.available_width() < 230. {
+        if !compact && ui.available_width() < 230. {
             ui.add_space(((ui.available_width() - 120.) / 2.).max(0.));
         }
         for (text, on, color, flag) in [
@@ -26,7 +29,7 @@ fn listen(ui: &mut egui::Ui, muted: bool, solo: bool) -> Option<Listen> {
                 button = button.fill(color)
             }
             if ui
-                .add_sized([56., 29.], button)
+                .add_sized([if compact { 27. } else { 56. }, 29.], button)
                 .on_hover_text(format!("{flag:?}"))
                 .clicked()
             {
@@ -38,6 +41,9 @@ fn listen(ui: &mut egui::Ui, muted: bool, solo: bool) -> Option<Listen> {
 }
 
 pub fn volume(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>) {
+    monitor_bar(ui, m, edit, true)
+}
+fn monitor_bar(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>, show_fader: bool) {
     let s = &m.state;
     let mut v = s.gain[0].max(s.gain[1]);
     ui.horizontal_wrapped(|ui| {
@@ -45,9 +51,10 @@ pub fn volume(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>) {
         if s.profile.shared_headphones {
             label.on_hover_text(tr("Includes headphones 1"));
         }
-        if ui
-            .add(egui::Slider::new(&mut v, -127..=0).suffix(" dB"))
-            .changed()
+        if show_fader
+            && ui
+                .add(egui::Slider::new(&mut v, -127..=0).suffix(" dB"))
+                .changed()
         {
             *edit = Some(Edit::Monitors(v));
         }
@@ -60,7 +67,7 @@ pub fn volume(ui: &mut egui::Ui, m: &Mixer, edit: &mut Option<Edit>) {
 }
 fn monitor_toggle(ui: &mut egui::Ui, linked: &mut bool) {
     ui.checkbox(linked, "OUT 1 + 2 · Stereo").on_hover_text(tr(
-        "Move both faders together and preserve the level difference.",
+        "Use one fader for both outputs and preserve the level difference.",
     ));
 }
 
@@ -100,9 +107,13 @@ pub fn outputs(
                                     ui.spacing_mut().slider_width =
                                         (ui.available_width() - 218.).clamp(100., 360.);
                                     let mut gain = s.gain[i];
-                                    if ui
-                                        .add(egui::Slider::new(&mut gain, -127..=0).suffix(" dB"))
-                                        .changed()
+                                    if !(i < 2 && *linked)
+                                        && ui
+                                            .add(
+                                                egui::Slider::new(&mut gain, -127..=0)
+                                                    .suffix(" dB"),
+                                            )
+                                            .changed()
                                     {
                                         *edit = Some(m.output_fader(i, gain, *linked));
                                     }
@@ -268,12 +279,12 @@ pub fn mixer(
                 ui.allocate_ui_with_layout(
                     egui::vec2(ui.available_width() - 2., 36.),
                     egui::Layout::top_down(egui::Align::Min),
-                    |ui| volume(ui, m, edit),
+                    |ui| monitor_bar(ui, m, edit, !*linked),
                 );
             });
         } else {
             crate::pages::pairs(ui, m, *bus, edit);
-            volume(ui, m, edit);
+            monitor_bar(ui, m, edit, !*linked);
         }
     });
     ui.add_space(8.);
@@ -289,8 +300,8 @@ pub fn mixer(
             .position(|x| x == &s.routes[s.slot(i)])
     });
     order.retain(|&i| m.partner(b, i).is_none_or(|(left, _)| left == i));
-    // Reserve both monitor strips before sizing the scrollable input bank.
-    let available = (ui.available_width() - 326.).max(180.);
+    let monitor_width = if *linked { 204. } else { 326. };
+    let available = (ui.available_width() - monitor_width).max(180.);
     let capacity = (((available + 8.) / 178.).floor() as usize).max(1);
     let visible = order.len().clamp(1, capacity);
     let width = ((available + 8.) / visible as f32 - 30.).min(230.);
@@ -356,8 +367,9 @@ pub fn mixer(
             },
         );
         ui.add_space(2.);
-        for i in 0..2 {
-            output_strip(ui, m, i, live, *linked, edit);
+        output_strip(ui, m, 0, live, *linked, edit);
+        if !*linked {
+            output_strip(ui, m, 1, live, false, edit);
         }
     });
     if total <= visible {
@@ -573,66 +585,101 @@ fn output_strip(
                 .corner_radius(11.)
                 .inner_margin(10.)
                 .show(ui, |ui| {
+                    let sides = if linked { 0..2 } else { i..i + 1 };
+                    let title = if linked {
+                        "OUT 1 + 2".to_owned()
+                    } else {
+                        format!("OUT {}   {}", i + 1, ["L", "R"][i])
+                    };
                     design::strip(
                         ui,
                         design::Section::Output.color(ui),
                         if linked {
-                            "MONITOR   /   L+R"
+                            "MONITOR  ·  STEREO"
                         } else {
                             "MONITOR"
                         },
-                        &format!("OUT {}   {}", i + 1, ["L", "R"][i]),
-                        128.,
+                        &title,
+                        if linked { 174. } else { 128. },
                     );
                     ui.allocate_ui(egui::vec2(123., 54.), |ui| {
                         ui.set_min_height(54.);
-                        ui.label(&m.state.routes[i]);
+                        for side in sides.clone() {
+                            ui.label(format!("{} · {}", ["L", "R"][side], m.state.routes[side]));
+                        }
                     });
+                    let effective = m.effective();
                     ui.add_enabled_ui(live, |ui| {
-                        ui.horizontal(|ui| {
-                            let label = m.state.profile.output_label(i);
-                            ui.weak(if crate::i18n::german() {
-                                label.replace("Headphones", "Kopfhörer")
-                            } else {
-                                label
-                            });
+                        let mut label = m.state.profile.output_label(i);
+                        if linked {
+                            label.push_str(" + R");
+                        }
+                        ui.weak(if crate::i18n::german() {
+                            label.replace("Headphones", "Kopfhörer")
+                        } else {
+                            label
                         });
                         ui.add_space(ui.spacing().interact_size.y + ui.spacing().item_spacing.y);
-                        let mut gain = m.state.gain[i];
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 5.;
-                            ui.add_space(12.);
-                            if design::fader(ui, &mut gain, -127..=0, 1.) {
-                                *edit = Some(m.output_fader(i, gain, linked));
-                            }
-                            vertical_meter(ui, m.state.meters[i]);
-                        });
-                        ui.horizontal(|ui| {
-                            ui.add_space(25.);
-                            if ui
-                                .add(
+                        let mut gain = if linked {
+                            m.state.gain[0].max(m.state.gain[1])
+                        } else {
+                            m.state.gain[i]
+                        };
+                        let moved = ui
+                            .horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 5.;
+                                ui.add_space(if linked { 26. } else { 12. });
+                                let changed = design::fader(ui, &mut gain, -127..=0, 1.);
+                                for side in sides.clone() {
+                                    vertical_meter(ui, m.state.meters[side]);
+                                }
+                                changed
+                            })
+                            .inner;
+                        let entered = ui
+                            .horizontal(|ui| {
+                                ui.add_space(if linked { 46. } else { 25. });
+                                ui.add(
                                     egui::DragValue::new(&mut gain)
                                         .range(-127..=0)
                                         .suffix(" dB"),
                                 )
                                 .changed()
-                            {
-                                *edit = Some(m.output_fader(i, gain, linked));
+                            })
+                            .inner;
+                        if moved || entered {
+                            *edit = Some(if linked {
+                                Edit::Monitors(gain)
+                            } else {
+                                m.output_fader(i, gain, false)
+                            });
+                        }
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.;
+                            for side in sides.clone() {
+                                if linked {
+                                    ui.weak(["L", "R"][side]);
+                                }
+                                if let Some(flag) = listen_buttons(
+                                    ui,
+                                    m.state.mute[side],
+                                    m.outputs[side] == Listen::Solo,
+                                    linked,
+                                ) {
+                                    *edit = Some(Edit::OutputListen(side, flag));
+                                }
                             }
                         });
-                        if let Some(flag) =
-                            listen(ui, m.state.mute[i], m.outputs[i] == Listen::Solo)
-                        {
-                            *edit = Some(Edit::OutputListen(i, flag));
+                    });
+                    ui.horizontal(|ui| {
+                        for side in sides {
+                            if effective.mute[side] {
+                                ui.colored_label(design::tone(ui, 0xff8b98, 0xb6344b), tr("Muted"));
+                            } else {
+                                ui.monospace(format!("{:.1} dBFS", dbfs(m.state.meters[side])));
+                            }
                         }
                     });
-                    if m.effective().mute[i] {
-                        ui.colored_label(design::tone(ui, 0xff8b98, 0xb6344b), tr("Muted"));
-                    } else {
-                        ui.vertical_centered(|ui| {
-                            ui.monospace(format!("{:.1} dBFS", dbfs(m.state.meters[i])));
-                        });
-                    }
                 });
         })
     });

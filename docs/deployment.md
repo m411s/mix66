@@ -108,3 +108,33 @@ cargo test -p scarlett-rs-core validate_read_only_control_layout -- --ignored --
 
 This does not validate physical writes or audibility. Hardware writes
 require a separate supervised test. Closing the app does not undo edits.
+
+## GitHub updates in 0.3.0
+
+Open **Settings → Updates** or choose **Check for updates** from the Linux tray.
+Each frontend checks the latest stable release of `m411s/scarlett-rs` after
+one minute and then every four hours. Disable **Check automatically** per
+frontend to use manual checks only. The settings button and tray menu indicate
+a newer release. Expand **Release notes** to read the GitHub text.
+
+**Update now** downloads the selected platform asset and verifies its SHA-256
+against the release manifest and the GitHub asset digest when available.
+Downloads run outside the mixer UI. Probes and version listings never check
+GitHub. The updater rejects drafts, prereleases and downgrades.
+
+- An extracted ZIP updates the current executable and keeps a sibling
+  `.old` backup. Update GTK and egui separately when using both ZIP binaries.
+  Cargo development builds must be updated from source.
+- A writable AppImage is replaced as a single file for both frontends.
+  Its previous version remains alongside it with the suffix `.old`.
+- For DEB installations, the app opens the verified package in the desktop
+  handler. Complete the upgrade in the system package manager. If necessary,
+  open the DEB in the frontend's configuration directory under `downloads`.
+- A writable installed macOS bundle is copied from the verified DMG and
+  checked with codesign. The previous bundle is kept in an adjacent backup
+  folder. Finder handles installations that cannot be replaced in place.
+
+Choose **Restart now** only after installation is complete. Apply or discard
+routing drafts and clear mixer isolation first. Updating leaves device access,
+display preferences, monitor links and recovery files in place. ZIP and
+AppImage backups can be restored manually with the app stopped.

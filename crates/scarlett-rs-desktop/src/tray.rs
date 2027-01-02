@@ -6,6 +6,7 @@ pub enum Action {
     Quit,
     Volume,
     Settings,
+    Updates,
     Start,
     Wheel(i32),
     Mute,
@@ -13,6 +14,7 @@ pub enum Action {
 #[derive(Clone, Copy, PartialEq, Default)]
 pub struct State {
     pub prefs: Settings,
+    pub update: bool,
     pub sim: bool,
     pub start: bool,
     pub live: bool,

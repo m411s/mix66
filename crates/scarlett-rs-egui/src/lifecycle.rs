@@ -33,16 +33,14 @@ pub fn supervise() {
         eprintln!("egui: starting UI (pid {})", std::process::id());
         return;
     }
+    let executable = env::current_exe().expect("Cannot locate egui executable");
     let mut attempt = 0;
     loop {
         let start = Instant::now();
-        let status = env::current_exe()
-            .and_then(|exe| {
-                Command::new(exe)
-                    .args(env::args_os().skip(1))
-                    .env(CHILD, "1")
-                    .status()
-            })
+        let status = Command::new(&executable)
+            .args(env::args_os().skip(1))
+            .env(CHILD, "1")
+            .status()
             .unwrap_or_else(|error| {
                 eprintln!("egui: cannot start UI: {error}");
                 std::process::exit(1)

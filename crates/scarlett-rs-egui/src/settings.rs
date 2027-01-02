@@ -162,3 +162,43 @@ pub fn startup_option(
     ui.weak(lang.text("Takes effect at the next launch, including tray startup. Use only one controller at a time.",
         "Gilt ab dem nächsten Start, auch im Tray. Nur eine App gleichzeitig zur Steuerung verwenden."));
 }
+
+pub fn update_panel(
+    ui: &mut egui::Ui,
+    u: &mut scarlett_rs_desktop::updates::Updates,
+    blocked: bool,
+) {
+    use crate::i18n::tr;
+    use scarlett_rs_desktop::updates::Action::*;
+    design::panel(ui, Section::Usb, "Updates", |ui| {
+        ui.label(u.summary());
+        let mut auto = u.automatic;
+        if ui.checkbox(&mut auto, tr("Check automatically")).changed() {
+            u.act(Automatic(auto), false);
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(
+                    !u.busy() && !u.ready,
+                    egui::Button::new(tr("Check for updates")),
+                )
+                .clicked()
+            {
+                u.act(Check, false);
+            }
+            if !u.busy() {
+                if u.available() && !u.external && ui.button(tr(u.install_label())).clicked() {
+                    u.act(Install, false);
+                }
+                if (u.ready || u.external) && ui.button(tr("Restart now")).clicked() {
+                    u.act(Restart, blocked);
+                }
+            }
+        });
+        if !u.notes().is_empty() {
+            ui.collapsing(tr("Release notes"), |ui| {
+                ui.label(u.notes());
+            });
+        }
+    });
+}

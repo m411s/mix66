@@ -151,16 +151,31 @@ impl View<'_> {
     pub fn master(&mut self, m: &Mixer) -> gtk::Box {
         let r = row(6);
         r.append(&label("OUT 1 + 2", "tag"));
-        let (s, t) = self.level(m, usize::MAX, false);
-        r.append(&s);
-        r.append(&numeric(&s));
+        let text = if self.page == 0 && self.prefs.monitor_link {
+            // The linked channel strip already owns the master fader.
+            let text = label("", "numeric");
+            let levels = text.clone();
+            self.widgets.readouts.push(Box::new(move |m| {
+                let g = &m.state.gain;
+                let value = format!("L {}   R {} dB", g[0], g[1]);
+                if levels.text() != value {
+                    levels.set_label(&value);
+                }
+            }));
+            text
+        } else {
+            let (s, t) = self.level(m, usize::MAX, false);
+            r.append(&s);
+            r.append(&numeric(&s));
+            t
+        };
         let button = btn("Mute monitors", self.tx, Event::Edit(Edit::MonitorMute));
         if m.effective().mute[..2] == [true, true] {
             button.add_css_class("muted")
         }
         button.set_sensitive(self.live);
         r.append(&button);
-        r.append(&t);
+        r.append(&text);
         r
     }
     pub fn listen(&self, m: &Mixer, i: usize, out: bool) -> gtk::Box {
@@ -230,7 +245,7 @@ impl View<'_> {
         let s = &m.state;
         let b = self.bus;
         let right = if out {
-            None
+            self.prefs.monitor_link.then_some(1)
         } else {
             m.partner(b, i).map(|(_, c)| c)
         };
@@ -278,7 +293,7 @@ impl View<'_> {
         }
         card.add_css_class(accent);
         card.set_hexpand(!out);
-        let title = if out {
+        let title = if out && right.is_none() {
             tr(kind).to_owned()
         } else {
             format!(
@@ -316,13 +331,15 @@ impl View<'_> {
         readout.set_height_request(32);
         readout.set_halign(gtk::Align::Center);
         let level = if out {
-            let (level, _) = self.level(m, i, true);
+            let (level, _) = self.level(m, if right.is_some() { usize::MAX } else { i }, true);
             readout.append(&numeric(&level));
             pan_box.set_valign(gtk::Align::Center);
-            pan_box.append(&label(
-                &format!("{}   ·   {}", if i == 0 { "L" } else { "R" }, s.routes[i]),
-                "tag",
-            ));
+            for side in std::iter::once(i).chain(right) {
+                pan_box.append(&label(
+                    &format!("{}   ·   {}", ["L", "R"][side], s.routes[side]),
+                    "tag",
+                ));
+            }
             level
         } else {
             let initial_gain = s.mix[i][2 * b].max(s.mix[right.unwrap_or(i)][2 * b + 1]);
@@ -438,7 +455,16 @@ impl View<'_> {
         card.append(&middle);
         card.append(&peaks);
         card.append(&readout);
-        card.append(&self.listen(m, i, out));
+        if out && right.is_some() {
+            let buttons = row(4);
+            for (side, name) in ["L", "R"].into_iter().enumerate() {
+                buttons.append(&label(name, "sub"));
+                buttons.append(&self.listen(m, side, true));
+            }
+            card.append(&buttons);
+        } else {
+            card.append(&self.listen(m, i, out));
+        }
         card
     }
     pub fn mixer(&mut self, root: &gtk::Box, m: &Mixer) {
@@ -487,8 +513,9 @@ impl View<'_> {
             .build();
         let console = row(10);
         console.append(&scroll);
-        for i in 0..2 {
-            console.append(&self.strip(m, i, true, &headers))
+        console.append(&self.strip(m, 0, true, &headers));
+        if !self.prefs.monitor_link {
+            console.append(&self.strip(m, 1, true, &headers));
         }
         let nav = row(4);
         let adj = scroll.hadjustment();
