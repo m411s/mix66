@@ -128,6 +128,27 @@ fn native_views_and_live_edits() {
                         }
                     }
                     if page == 0 {
+                        if monitor_link {
+                            let mut buttons: Vec<gtk::Button> = vec![];
+                            collect(body.upcast_ref(), &mut buttons);
+                            let mut controls = buttons
+                                .iter()
+                                .filter(|b| matches!(b.label().as_deref(), Some("M" | "S")))
+                                .rev();
+                            for label in ["S", "M"] {
+                                let button = controls.next().unwrap();
+                                assert_eq!(button.label().as_deref(), Some(label));
+                                assert_eq!(button.is_sensitive(), live);
+                                if live {
+                                    button.emit_clicked();
+                                    match (label, rx.try_recv()) {
+                                        ("M", Ok(Event::Edit(Edit::MonitorMute)))
+                                        | ("S", Ok(Event::Edit(Edit::MonitorSolo))) => (),
+                                        _ => panic!("Expected one linked monitor action"),
+                                    }
+                                }
+                            }
+                        }
                         let master = &widgets.outputs[0].1;
                         assert_eq!(
                             master.orientation() == gtk::Orientation::Vertical,

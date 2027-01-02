@@ -315,3 +315,25 @@ fn linked_monitor_drags_match_python_on_all_profiles() {
         }
     }
 }
+
+#[test]
+fn stereo_monitor_buttons_apply_to_both_sides_in_one_edit() {
+    let (mut d, mut m) = setup();
+    edit(&mut d, &mut m, Edit::OutputListen(2, Solo));
+    let other = m.effective().mute[2..].to_vec();
+    let gains = m.state.gain.clone();
+    edit(&mut d, &mut m, Edit::OutputListen(0, Solo));
+    edit(&mut d, &mut m, Edit::MonitorSolo);
+    assert!(m.monitors_soloed());
+    assert_eq!(m.effective().mute[..2], [false; 2]);
+    edit(&mut d, &mut m, Edit::MonitorSolo);
+    assert_eq!(m.outputs[..2], [Normal; 2]);
+    edit(&mut d, &mut m, Edit::MonitorSolo);
+    edit(&mut d, &mut m, Edit::MonitorMute);
+    assert_eq!(m.outputs[..2], [Normal; 2]);
+    assert_eq!(m.effective().mute[..2], [true; 2]);
+    edit(&mut d, &mut m, Edit::MonitorMute);
+    assert_eq!(m.effective().mute[..2], [false; 2]);
+    assert_eq!(m.effective().mute[2..], other);
+    assert_eq!(m.state.gain, gains);
+}

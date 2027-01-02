@@ -84,7 +84,8 @@ may reopen as separate channels.
 
 Choose **OUT 1 + 2 · Stereo** in Mixer, Monitors or Outputs. Use the single
 monitor fader to move both by the same number of dB. The mixer keeps
-separate left and right meters, mute and solo buttons. The pair stops when
+separate left and right meters. One **M** button mutes both channels, and
+one **S** button toggles solo for both without affecting other output pairs. The pair stops when
 either channel reaches its limit. Uncheck the box for independent gains.
 Toggling the link does not change gain, routing, mute or solo. Other output
 pairs stay independent. The master trim and tray always adjust both monitors.

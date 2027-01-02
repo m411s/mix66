@@ -179,35 +179,39 @@ impl View<'_> {
         r
     }
     pub fn listen(&self, m: &Mixer, i: usize, out: bool) -> gtk::Box {
+        if out {
+            self.listen_row(
+                m.state.mute[i],
+                m.outputs[i] == Listen::Solo,
+                m.effective().mute[i],
+                |f| Edit::OutputListen(i, f),
+            )
+        } else {
+            let flag = m.inputs[self.bus][i];
+            self.listen_row(
+                flag == Listen::Mute,
+                flag == Listen::Solo,
+                m.suppressed(self.bus, i),
+                |f| Edit::InputListen(self.bus, i, f),
+            )
+        }
+    }
+    fn listen_row(
+        &self,
+        muted: bool,
+        solo: bool,
+        dimmed: bool,
+        edit: impl Fn(Listen) -> Edit,
+    ) -> gtk::Box {
         let r = row(4);
         r.set_homogeneous(true);
-        for (name, f) in [("M", Listen::Mute), ("S", Listen::Solo)] {
-            let (active, e) = if out {
-                (
-                    if f == Listen::Mute {
-                        m.state.mute[i]
-                    } else {
-                        m.outputs[i] == f
-                    },
-                    Edit::OutputListen(i, f),
-                )
-            } else {
-                (
-                    m.inputs[self.bus][i] == f,
-                    Edit::InputListen(self.bus, i, f),
-                )
-            };
+        for (name, f, active) in [("M", Listen::Mute, muted), ("S", Listen::Solo, solo)] {
+            let e = edit(f);
             let b = btn(name, self.tx, Event::Edit(e));
             b.set_tooltip_text(Some(if name == "M" { "Mute" } else { "Solo" }));
             if active {
                 b.add_css_class(if name == "M" { "muted" } else { "solo" })
-            } else if name == "M"
-                && if out {
-                    m.effective().mute[i]
-                } else {
-                    m.suppressed(self.bus, i)
-                }
-            {
+            } else if name == "M" && dimmed {
                 b.add_css_class("dimmed")
             }
             b.set_sensitive(self.live);
@@ -456,12 +460,19 @@ impl View<'_> {
         card.append(&peaks);
         card.append(&readout);
         if out && right.is_some() {
-            let buttons = row(4);
-            for (side, name) in ["L", "R"].into_iter().enumerate() {
-                buttons.append(&label(name, "sub"));
-                buttons.append(&self.listen(m, side, true));
-            }
-            card.append(&buttons);
+            let mute = &m.effective().mute[..2];
+            card.append(&self.listen_row(
+                mute == [true; 2],
+                m.monitors_soloed(),
+                mute.contains(&true),
+                |f| {
+                    if f == Listen::Mute {
+                        Edit::MonitorMute
+                    } else {
+                        Edit::MonitorSolo
+                    }
+                },
+            ));
         } else {
             card.append(&self.listen(m, i, out));
         }

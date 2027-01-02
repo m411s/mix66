@@ -4,12 +4,9 @@ use crate::{Color32, egui, meter};
 use scarlett_rs_core::{Edit, Listen, Mixer, bus_name, dbfs};
 
 fn listen(ui: &mut egui::Ui, muted: bool, solo: bool) -> Option<Listen> {
-    listen_buttons(ui, muted, solo, false)
-}
-fn listen_buttons(ui: &mut egui::Ui, muted: bool, solo: bool, compact: bool) -> Option<Listen> {
     let mut selected = None;
     ui.horizontal(|ui| {
-        if !compact && ui.available_width() < 230. {
+        if ui.available_width() < 230. {
             ui.add_space(((ui.available_width() - 120.) / 2.).max(0.));
         }
         for (text, on, color, flag) in [
@@ -29,7 +26,7 @@ fn listen_buttons(ui: &mut egui::Ui, muted: bool, solo: bool, compact: bool) -> 
                 button = button.fill(color)
             }
             if ui
-                .add_sized([if compact { 27. } else { 56. }, 29.], button)
+                .add_sized([56., 29.], button)
                 .on_hover_text(format!("{flag:?}"))
                 .clicked()
             {
@@ -654,22 +651,21 @@ fn output_strip(
                                 m.output_fader(i, gain, false)
                             });
                         }
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 4.;
-                            for side in sides.clone() {
-                                if linked {
-                                    ui.weak(["L", "R"][side]);
-                                }
-                                if let Some(flag) = listen_buttons(
-                                    ui,
-                                    m.state.mute[side],
-                                    m.outputs[side] == Listen::Solo,
-                                    linked,
-                                ) {
-                                    *edit = Some(Edit::OutputListen(side, flag));
-                                }
+                        if linked {
+                            if let Some(flag) =
+                                listen(ui, effective.mute[..2] == [true; 2], m.monitors_soloed())
+                            {
+                                *edit = Some(if flag == Listen::Mute {
+                                    Edit::MonitorMute
+                                } else {
+                                    Edit::MonitorSolo
+                                });
                             }
-                        });
+                        } else if let Some(flag) =
+                            listen(ui, m.state.mute[i], m.outputs[i] == Listen::Solo)
+                        {
+                            *edit = Some(Edit::OutputListen(i, flag));
+                        }
                     });
                     ui.horizontal(|ui| {
                         for side in sides {

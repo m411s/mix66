@@ -57,6 +57,7 @@ pub enum Edit {
     Output(usize, i32),
     Monitors(i32),
     MonitorMute,
+    MonitorSolo,
     GroupDigital(bool),
     Matrix(Vec<(usize, String)>, Vec<(usize, usize, f32)>),
     OutputListen(usize, Listen),
@@ -143,6 +144,9 @@ impl Mixer {
                 (a == i || b == i).then_some((a, b))
             })
     }
+    pub fn monitors_soloed(&self) -> bool {
+        self.outputs[..2] == [Listen::Solo; 2]
+    }
     pub fn isolated(&self) -> bool {
         self.inputs
             .iter()
@@ -219,6 +223,15 @@ impl Mixer {
                         next.pan[b][r] = atten(right[j], right[j + 1]);
                     }
                 }
+            }
+            Edit::MonitorSolo => {
+                let flag = if self.monitors_soloed() {
+                    Listen::Normal
+                } else {
+                    Listen::Solo
+                };
+                next.outputs[..2].fill(flag);
+                s.mute[..2].fill(false);
             }
             Edit::MonitorMute => {
                 let mute = !self.effective().mute[..2].iter().all(|v| *v);

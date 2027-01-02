@@ -4,6 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## 0.3.1
 
+- Share one Mute and one Solo button on the linked OUT 1 + 2 mixer strip.
 - Journal Linux standalone updates in GTK and egui and check the candidate version before replacing the executable.
 - Restore the last verified backup after interrupted installation, failed startup or a startup timeout. Offer manual recovery under Settings → Updates.
 
